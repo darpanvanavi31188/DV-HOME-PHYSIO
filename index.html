@@ -91,6 +91,7 @@ textarea{min-height:90px}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:20;display:none}
 .scroll{overflow-x:auto}
 </style>
+<script src="config.js"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -122,12 +123,35 @@ const local=lsGet('dv_local',null);
 function useLocal(){S.mode='local';if(local){S.settings=local.settings||S.settings;S.patients=local.patients||{}}render()}
 function saveLocal(){lsSet('dv_local',{settings:S.settings,patients:S.patients})}
 async function savePatient(p){p.updated=Date.now();S.patients[p.id]=p;render();
+  if(S.mode==='sb'){const {error}=await S.sb.from('dv_patients').upsert({id:p.id,data:p,updated_at:new Date().toISOString()});if(error)toast('Could not save: '+error.message);return}
   if(S.mode==='db'){try{await S.db.collection('patients').doc(p.id).set(JSON.parse(JSON.stringify(p)))}catch(e){toast(e.code==='quota_exceeded'?'Storage full — export a backup':'Could not save, try again')}}else saveLocal()}
-async function delPatient(id){delete S.patients[id];render();if(S.mode==='db'){try{await S.db.collection('patients').doc(id).delete()}catch(e){toast('Could not delete')}}else saveLocal()}
-async function saveSettings(){render();if(S.mode==='db'){try{await S.db.doc('config/main').set(JSON.parse(JSON.stringify(S.settings)))}catch(e){toast('Could not save settings')}}else saveLocal()}
+async function delPatient(id){delete S.patients[id];render();if(S.mode==='sb'){const {error}=await S.sb.from('dv_patients').delete().eq('id',id);if(error)toast('Could not delete');return}if(S.mode==='db'){try{await S.db.collection('patients').doc(id).delete()}catch(e){toast('Could not delete')}}else saveLocal()}
+async function saveSettings(){render();if(S.mode==='sb'){const {error}=await S.sb.from('dv_config').upsert({id:'main',data:S.settings,updated_at:new Date().toISOString()});if(error)toast('Could not save settings: '+error.message);return}if(S.mode==='db'){try{await S.db.doc('config/main').set(JSON.parse(JSON.stringify(S.settings)))}catch(e){toast('Could not save settings')}}else saveLocal()}
 
+/* ---------- Supabase (own website, e.g. Cloudflare Pages) ---------- */
+function loadScript(src){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e)})}
+async function startSupabase(C){S.mode='auth';render();
+  try{await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js')}catch(e){toast('Could not load Supabase — working offline');useLocal();return}
+  S.sb=window.supabase.createClient(C.url,C.key);
+  const {data:{session}}=await S.sb.auth.getSession();
+  S.sb.auth.onAuthStateChange((ev,ses)=>{if(ev==='SIGNED_OUT'){S.mode='auth';S.patients={};render()}});
+  if(session)sbLoad();else render()}
+async function sbLoad(){S.mode='sb';
+  const [c,p]=await Promise.all([S.sb.from('dv_config').select('data').eq('id','main').maybeSingle(),S.sb.from('dv_patients').select('id,data')]);
+  if(p.error){S.mode='auth';S.authMsg=p.error.message.includes('permission')||p.error.code==='42501'?'This account does not have access to DV.':p.error.message;render();return}
+  if(c.data)S.settings={...S.settings,...c.data.data};const m={};(p.data||[]).forEach(r=>m[r.id]=r.data);S.patients=m;render();
+  if(!S.chan)S.chan=S.sb.channel('dv').on('postgres_changes',{event:'*',schema:'public',table:'dv_patients'},x=>{if(x.eventType==='DELETE')delete S.patients[x.old.id];else S.patients[x.new.id]=x.new.data;render()})
+    .on('postgres_changes',{event:'*',schema:'public',table:'dv_config'},x=>{if(x.new&&x.new.data){S.settings={...S.settings,...x.new.data};render()}}).subscribe()}
+function vAuth(){return `<form class="login" id="authf"><span class="logo">DV</span><h1 style="font-size:28px">Sign in</h1><p class="mut">Use the email and password you and your wife set up for DV.</p>${S.authMsg?`<p style="color:var(--off)">${esc(S.authMsg)}</p>`:''}
+  <label for="ae" style="text-align:left">Email</label><input id="ae" type="email" autocomplete="username" required><label for="ap" style="text-align:left">Password</label><input id="ap" type="password" autocomplete="current-password" required minlength="6">
+  <button class="btn pri">Sign in</button><button type="button" class="btn" data-a="signup">Create account (first time only)</button></form>`}
+async function doAuth(signup){const email=$('#ae').value.trim(),password=$('#ap').value;if(!email||password.length<6){toast('Enter email and a password of 6+ characters');return}
+  const r=signup?await S.sb.auth.signUp({email,password}):await S.sb.auth.signInWithPassword({email,password});
+  if(r.error){S.authMsg=r.error.message;render();return}
+  if(signup&&!r.data.session){S.authMsg='Account created. Open the confirmation email, then sign in here.';render();return}
+  S.authMsg='';sbLoad()}
 (async()=>{let db=null;try{db=await window.claude?.use?.('db')}catch(e){}
-  if(!db){useLocal();return}
+  if(!db){const C=window.DV_SUPABASE;if(C&&C.url&&C.key){startSupabase(C);return}useLocal();return}
   S.db=db;S.mode='db';let got=0;const tm=setTimeout(()=>{if(!got){toast('Data is slow to load — showing what is here')}},10000);
   db.doc('config/main').onSnapshot(s=>{if(s.exists)S.settings={...S.settings,...s.data()};render()},()=>{});
   db.collection('patients').onSnapshot(q=>{got=1;if(!q.metadata.fromCache)clearTimeout(tm);const m={};q.docs.forEach(d=>m[d.id]=d.data());S.patients=m;render()},e=>{clearTimeout(tm);toast('Sync stopped: '+e.code)});
@@ -169,8 +193,9 @@ const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 /* ---------- render ---------- */
 function render(){
   const app=$('#app');
+  if(S.mode==='auth'){app.innerHTML=S.sb?vAuth():'<div class="login"><span class="logo">DV</span><p class="mut">Connecting…</p></div>';const f=$('#authf');if(f)f.onsubmit=e=>{e.preventDefault();doAuth(false)};return}
   if(!S.me||!S.settings.users.find(u=>u.id===S.me)){app.innerHTML=`<div class="login"><span class="logo">DV</span><h1 style="font-size:30px">Home Physio Register</h1><p class="mut">Who is using this phone?</p>${S.settings.users.map(u=>`<button class="btn pri" data-a="login" data-id="${esc(u.id)}">${esc(u.name)}</button>`).join('')}<p class="mut" style="margin-top:18px">Names can be changed later in Settings.</p></div>`;return}
-  const sync=S.mode==='db'?'Synced':S.mode==='local'?'This device only':'Loading…';
+  const sync=S.mode==='sb'?'Synced (Supabase)':S.mode==='db'?'Synced':S.mode==='local'?'This device only':'Loading…';
   const body={today:vToday,patients:vPatients,reports:vReports,settings:vSettings}[S.tab]();
   app.innerHTML=`<div class="top"><span class="logo">DV</span><div><div style="font:700 16px Manrope">Home Physio</div><div class="sync">${sync}</div></div><button class="who" data-a="tab" data-t="settings">${esc(uname(S.me).split(' ').slice(0,2).join(' '))}</button></div><main>${body}</main>
   <nav class="tabs">${['today','patients','reports','settings'].map(t=>`<button class="${S.tab===t?'on':''}" data-a="tab" data-t="${t}">${svg(t)}${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</nav>`;
@@ -237,11 +262,11 @@ function vSettings(){const st=S.settings;
   <div class="card"><h3>Users</h3><p class="mut">Right now there are 2 users. Both see all patients; "Mine" filters to your own.</p>
   ${st.users.map((u,i)=>`<label for="un${i}">User ${i+1} name</label><input id="un${i}" value="${esc(u.name)}"><label for="up${i}">PIN for user ${i+1} (optional, numbers only)</label><input id="up${i}" inputmode="numeric" maxlength="6" autocomplete="off" value="${esc(u.pin||'')}">`).join('')}
   <label for="dfee">Default fee per session (₹)</label><input id="dfee" type="number" inputmode="numeric" value="${esc(st.fee)}">
-  <div class="row" style="margin-top:12px"><button class="btn pri" data-a="saveset">Save</button><span class="sp"></span><button class="btn" data-a="logout">Switch user</button></div></div>
+  <div class="row" style="margin-top:12px"><button class="btn pri" data-a="saveset">Save</button><span class="sp"></span><button class="btn" data-a="logout">Switch user</button>${S.mode==='sb'?'<button class="btn" data-a="signout">Sign out</button>':''}</div></div>
   <div class="card"><h3>Locums</h3><p class="mut">People who visit your patients when you are away.</p>${LOC().map(l=>`<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0"><div class="sp"><b>${esc(l.name)}</b><div class="mut">${esc(l.phone||'no phone')} · ${rs(l.rate)} per visit</div></div><button class="btn sm" data-a="editl" data-l="${esc(l.id)}">Edit</button></div>`).join('')||'<p class="mut">No locums yet.</p>'}<button class="btn" style="margin-top:10px" data-a="editl">+ Add locum</button></div>
   <div class="card"><h3>Away dates (locum cover)</h3><p class="mut">On these dates, ticking ✓ for that therapist's patients records the visit as done by the locum, with their pay.</p>${(S.settings.covers||[]).slice().sort((a,b)=>a.from<b.from?1:-1).map(c=>`<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0"><div class="sp"><b>${esc(uname(c.user))}</b> away ${esc(fmtD(c.from))} – ${esc(fmtD(c.to))}<div class="mut">Covered by ${esc(locById(c.locum)?.name||'removed locum')}${c.note?' · '+esc(c.note):''}</div></div><button class="btn sm ghost" data-a="delcover" data-c="${esc(c.id)}" aria-label="Remove away dates">✕</button></div>`).join('')}
   ${LOC().length?'<button class="btn" style="margin-top:10px" data-a="addcover">+ Add away dates</button>':'<p class="mut">Add a locum first.</p>'}</div>
-  <div class="card"><h3>Data</h3><p class="mut">${S.mode==='db'?'Saved online and shared with everyone you share this app with (share it as Contributor or Editor so they can add entries).':'Saved only in this browser. Export a backup regularly.'}</p>
+  <div class="card"><h3>Data</h3><p class="mut">${S.mode==='sb'?'Saved online in your Supabase and shared live between both phones.':S.mode==='db'?'Saved online and shared with everyone you share this app with (share it as Contributor or Editor so they can add entries).':'Saved only in this browser. Export a backup regularly.'}</p>
   <div class="row"><button class="btn" data-a="export">Export backup</button><button class="btn" data-a="import">Import backup</button><button class="btn" data-a="csv">Import patients from CSV</button></div>
   <p class="mut" style="margin-top:8px">CSV columns (first row): name, phone, age, gender, address, area, diagnosis, fee, startDate (YYYY-MM-DD), owner (1 or 2). Export your Google Sheet as CSV.</p></div>
   <p class="mut" style="text-align:center">${Object.keys(S.patients).length} patients stored</p>`;
@@ -331,6 +356,8 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
     ${(S.settings.lpaid||[]).filter(x=>x.l===l.id).length?`<h3 style="margin-top:16px">Paid earlier</h3><table>${(S.settings.lpaid||[]).filter(x=>x.l===l.id).sort((a,b)=>a.d<b.d?1:-1).map(x=>`<tr><td>${esc(fmtD(x.d))}</td><td>${esc(x.note||'')}</td><td class="n">${rs(x.amt)}</td></tr>`).join('')}</table>`:''}</form>`);
     $('#lpf').onsubmit=ev=>{ev.preventDefault();S.settings={...S.settings,lpaid:[...(S.settings.lpaid||[]),{id:uid(),l:l.id,amt:+$('#lpa').value||0,d:$('#lpd').value,note:$('#lpn').value.trim()}]};saveSettings();closeSheet();toast('Locum payment recorded')};break}
   case 'logout':S.me=null;lsSet('dv_me',null);render();break;
+  case 'signup':doAuth(true);break;
+  case 'signout':S.sb?.auth.signOut();break;
   case 'tab':S.tab=el.dataset.t;lsSet('dv_tab',S.tab);render();scrollTo(0,0);break;
   case 'day':S.date=addD(S.date,+el.dataset.n);render();break;
   case 'filt':S.filt=el.dataset.v;render();break;
