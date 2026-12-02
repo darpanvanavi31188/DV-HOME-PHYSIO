@@ -147,8 +147,9 @@ function vAuth(){return `<form class="login" id="authf"><span class="logo">DV</s
   <button class="btn pri">Sign in</button><button type="button" class="btn" data-a="signup">Create account (first time only)</button></form>`}
 async function doAuth(signup){const email=$('#ae').value.trim(),password=$('#ap').value;if(!email||password.length<6){toast('Enter email and a password of 6+ characters');return}
   const r=signup?await S.sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}}):await S.sb.auth.signInWithPassword({email,password});
-  if(r.error){S.authMsg=r.error.message;render();return}
-  if(signup&&!r.data.session){S.authMsg='Account created. Open the confirmation email, then sign in here.';render();return}
+  if(r.error){S.authMsg=/invalid login/i.test(r.error.message)?'Wrong email or password. Use the password you chose when you first created the account.':r.error.message;render();return}
+  if(signup&&r.data.user&&Array.isArray(r.data.user.identities)&&r.data.user.identities.length===0){S.authMsg='This email already has an account. Tap Sign in.';render();return}
+  if(signup&&!r.data.session){S.authMsg='Account created. Open the confirmation email (or ask Claude to confirm it), then tap Sign in.';render();return}
   S.authMsg='';sbLoad()}
 (async()=>{let db=null;try{db=await window.claude?.use?.('db')}catch(e){}
   if(!db){const C=window.DV_SUPABASE;if(C&&C.url&&C.key){startSupabase(C);return}useLocal();return}
