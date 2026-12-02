@@ -51,3 +51,26 @@ revoke execute on function public.dv_is_member() from anon;
 -- Live sync between both phones
 alter publication supabase_realtime add table public.dv_patients;
 alter publication supabase_realtime add table public.dv_config;
+
+-- Daily copies (kept 30 days), taken at 02:30 IST
+create extension if not exists pg_cron;
+create table if not exists public.dv_backups (
+  id bigint generated always as identity primary key,
+  created_at timestamptz default now(),
+  patients int,
+  data jsonb not null
+);
+alter table public.dv_backups enable row level security;
+create policy "members read backups" on public.dv_backups for select to authenticated using (public.dv_is_member());
+create or replace function public.dv_take_backup()
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.dv_backups(patients, data)
+  select count(*), jsonb_build_object(
+    'patients', coalesce(jsonb_object_agg(p.id, p.data), '{}'::jsonb),
+    'settings', (select data from public.dv_config where id = 'main'))
+  from public.dv_patients p;
+  delete from public.dv_backups where created_at < now() - interval '30 days';
+end $$;
+revoke execute on function public.dv_take_backup() from anon, authenticated, public;
+select cron.schedule('dv-daily-backup', '0 21 * * *', 'select public.dv_take_backup()');
