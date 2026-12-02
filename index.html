@@ -91,6 +91,10 @@ textarea{min-height:90px}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:20;display:none}
 .scroll{overflow-x:auto}
 </style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#13315c">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <script src="config.js"></script>
 </head>
 <body>
@@ -557,6 +561,7 @@ document.addEventListener('change',e=>{const el=e.target;
 document.addEventListener('input',e=>{if(e.target.id==='pq'){S.q=e.target.value;const pos=e.target.selectionStart;render();const n=$('#pq');n.focus();n.setSelectionRange(pos,pos)}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 render();
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude|claudeusercontent/.test(location.hostname)){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }
 </script>
 </body>
