@@ -134,17 +134,24 @@ async function startSupabase(C){S.mode='auth';render();
   try{await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js')}catch(e){toast('Could not load Supabase — working offline');useLocal();return}
   S.sb=window.supabase.createClient(C.url,C.key);
   const {data:{session}}=await S.sb.auth.getSession();
-  S.sb.auth.onAuthStateChange((ev,ses)=>{if(ev==='SIGNED_OUT'){S.mode='auth';S.patients={};render()}});
-  if(session)sbLoad();else render()}
+  S.sb.auth.onAuthStateChange((ev,ses)=>{if(ev==='SIGNED_OUT'){S.mode='auth';S.patients={};render()}if(ev==='PASSWORD_RECOVERY'){S.mode='auth';S.recover=true;render()}});
+  if(session&&!S.recover&&!/type=recovery/.test(location.hash))sbLoad();else{if(/type=recovery/.test(location.hash))S.recover=true;render()}}
 async function sbLoad(){S.mode='sb';
   const [c,p]=await Promise.all([S.sb.from('dv_config').select('data').eq('id','main').maybeSingle(),S.sb.from('dv_patients').select('id,data')]);
   if(p.error){S.mode='auth';S.authMsg=p.error.message.includes('permission')||p.error.code==='42501'?'This account does not have access to DV.':p.error.message;render();return}
   if(c.data)S.settings={...S.settings,...c.data.data};const m={};(p.data||[]).forEach(r=>m[r.id]=r.data);S.patients=m;render();
   if(!S.chan)S.chan=S.sb.channel('dv').on('postgres_changes',{event:'*',schema:'public',table:'dv_patients'},x=>{if(x.eventType==='DELETE')delete S.patients[x.old.id];else S.patients[x.new.id]=x.new.data;render()})
     .on('postgres_changes',{event:'*',schema:'public',table:'dv_config'},x=>{if(x.new&&x.new.data){S.settings={...S.settings,...x.new.data};render()}}).subscribe()}
-function vAuth(){return `<form class="login" id="authf"><span class="logo">DV</span><h1 style="font-size:28px">Sign in</h1><p class="mut">Use the email and password you and your wife set up for DV.</p>${S.authMsg?`<p style="color:var(--off)">${esc(S.authMsg)}</p>`:''}
+function vAuth(){if(S.recover)return `<form class="login" id="newpf"><span class="logo">DV</span><h1 style="font-size:28px">Set a new password</h1>${S.authMsg?`<p style="color:var(--off)">${esc(S.authMsg)}</p>`:''}<label for="np1" style="text-align:left">New password</label><input id="np1" type="password" autocomplete="new-password" required minlength="6"><label for="np2" style="text-align:left">Type it again</label><input id="np2" type="password" autocomplete="new-password" required minlength="6"><button class="btn pri">Save password</button></form>`;
+  return `<form class="login" id="authf"><span class="logo">DV</span><h1 style="font-size:28px">Sign in</h1><p class="mut">Use the email and password you and your wife set up for DV.</p>${S.authMsg?`<p style="color:var(--off)">${esc(S.authMsg)}</p>`:''}
   <label for="ae" style="text-align:left">Email</label><input id="ae" type="email" autocomplete="username" required><label for="ap" style="text-align:left">Password</label><input id="ap" type="password" autocomplete="current-password" required minlength="6">
-  <button class="btn pri">Sign in</button><button type="button" class="btn" data-a="signup">Create account (first time only)</button></form>`}
+  <button class="btn pri">Sign in</button><button type="button" class="btn" data-a="signup">Create account (first time only)</button><button type="button" class="btn ghost" data-a="forgot">Forgot password?</button></form>`}
+async function doForgot(){const email=$('#ae').value.trim();if(!email){S.authMsg='Type your email above, then tap Forgot password.';render();return}
+  const {error}=await S.sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+  S.authMsg=error?error.message:'Password reset email sent to '+email+'. Open it on this device (check Spam too) and tap the link.';render()}
+async function doNewPass(){const a=$('#np1').value,b=$('#np2').value;if(a.length<6){S.authMsg='Use at least 6 characters.';render();return}if(a!==b){S.authMsg='The two passwords do not match.';render();return}
+  const {error}=await S.sb.auth.updateUser({password:a});if(error){S.authMsg=error.message;render();return}
+  S.recover=false;S.authMsg='';try{history.replaceState(null,'',location.pathname)}catch(e){}toast('Password saved');sbLoad()}
 async function doAuth(signup){const email=$('#ae').value.trim(),password=$('#ap').value;if(!email||password.length<6){toast('Enter email and a password of 6+ characters');return}
   const r=signup?await S.sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}}):await S.sb.auth.signInWithPassword({email,password});
   if(r.error){S.authMsg=/invalid login/i.test(r.error.message)?'Wrong email or password. Use the password you chose when you first created the account.':r.error.message;render();return}
@@ -194,7 +201,7 @@ const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 /* ---------- render ---------- */
 function render(){
   const app=$('#app');
-  if(S.mode==='auth'){app.innerHTML=S.sb?vAuth():'<div class="login"><span class="logo">DV</span><p class="mut">Connecting…</p></div>';const f=$('#authf');if(f)f.onsubmit=e=>{e.preventDefault();doAuth(false)};return}
+  if(S.mode==='auth'){app.innerHTML=S.sb?vAuth():'<div class="login"><span class="logo">DV</span><p class="mut">Connecting…</p></div>';const f=$('#authf');if(f)f.onsubmit=e=>{e.preventDefault();doAuth(false)};const nf=$('#newpf');if(nf)nf.onsubmit=e=>{e.preventDefault();doNewPass()};return}
   if(!S.me||!S.settings.users.find(u=>u.id===S.me)){app.innerHTML=`<div class="login"><span class="logo">DV</span><h1 style="font-size:30px">Home Physio Register</h1><p class="mut">Who is using this phone?</p>${S.settings.users.map(u=>`<button class="btn pri" data-a="login" data-id="${esc(u.id)}">${esc(u.name)}</button>`).join('')}<p class="mut" style="margin-top:18px">Names can be changed later in Settings.</p></div>`;return}
   const sync=S.mode==='sb'?'Synced (Supabase)':S.mode==='db'?'Synced':S.mode==='local'?'This device only':'Loading…';
   const body={today:vToday,patients:vPatients,reports:vReports,settings:vSettings}[S.tab]();
@@ -358,6 +365,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
     $('#lpf').onsubmit=ev=>{ev.preventDefault();S.settings={...S.settings,lpaid:[...(S.settings.lpaid||[]),{id:uid(),l:l.id,amt:+$('#lpa').value||0,d:$('#lpd').value,note:$('#lpn').value.trim()}]};saveSettings();closeSheet();toast('Locum payment recorded')};break}
   case 'logout':S.me=null;lsSet('dv_me',null);render();break;
   case 'signup':doAuth(true);break;
+  case 'forgot':doForgot();break;
   case 'signout':S.sb?.auth.signOut();break;
   case 'tab':S.tab=el.dataset.t;lsSet('dv_tab',S.tab);render();scrollTo(0,0);break;
   case 'day':S.date=addD(S.date,+el.dataset.n);render();break;
