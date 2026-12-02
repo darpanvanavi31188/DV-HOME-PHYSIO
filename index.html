@@ -342,20 +342,49 @@ function offReason(id,d){openSheet(`<div class="row"><h2>Reason for OFF</h2><but
   <div class="chips" style="flex-wrap:wrap">${OFFR.map(r=>`<button class="chip" data-a="offpick" data-r="${esc(r)}">${esc(r)}</button>`).join('')}</div><label for="offTxt">Or type a reason</label><input id="offTxt"><button class="btn acc" style="width:100%;margin-top:12px" data-a="offpick" data-r="">Save OFF</button>`);
   offReason.ctx={id,d}}
 
-function shareSheet(id){const p=S.patients[id];const m=calM?.m||today().slice(0,7);
-  openSheet(`<div class="row"><h2>WhatsApp summary</h2><button class="btn sm" data-a="close">Close</button></div>
-  <label for="shM">Month</label><input type="month" id="shM" value="${m}">
-  <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:16px"><input type="checkbox" id="shT" style="width:22px;min-height:22px"> Include entry–exit times</label>
-  <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:16px"><input type="checkbox" id="shP" checked style="width:22px;min-height:22px"> Include payment & due</label>
-  <textarea id="shTx" style="min-height:220px;margin-top:10px"></textarea>
-  <div class="row" style="margin-top:10px"><button class="btn" data-a="copy">Copy</button><span class="sp"></span><a class="btn pri" id="shA" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Open WhatsApp</a></div>
-  ${p.phone?`<p class="mut">Sends to ${esc(p.phone)}</p>`:'<p class="mut">No phone saved — WhatsApp will ask whom to send to.</p>'}`);
-  const upd=()=>{const mm=$('#shM').value,T=$('#shT').checked,P=$('#shP').checked;const [y,mo]=mm.split('-').map(Number);const f=mm+'-01',t=mm+'-'+pad(new Date(y,mo,0).getDate());
-    const vs=visitsOf(p).filter(v=>v.d>=f&&v.d<=t);const nv=vs.filter(v=>v.st==='v').length;
-    let s=`*${p.name}* – Physiotherapy visits\n${parse(f).toLocaleDateString('en-IN',{month:'long',year:'numeric'})}\n\n`+vs.map(v=>v.st==='v'?`✅ ${fmtD(v.d)} – Session ${v.s||sessNo(p,v.d)}${T&&(v.in||v.out)?' ('+[v.in,v.out].filter(Boolean).join('–')+')':''}`:`❌ ${fmtD(v.d)} – OFF${v.r?' ('+v.r+')':''}`).join('\n')+`\n\nTotal sessions this month: ${nv}`;
-    if(P)s+=`\nFee: ${rs(p.fee)} × ${nv} = ${rs(billed(p,f,t))}\nPaid this month: ${rs(paid(p,f,t))}\nTotal due: ${rs(due(p))}`;
-    s+=`\n\n– ${uname(p.owner)}`;$('#shTx').value=s;$('#shA').href=waLink(p.phone,s)};
-  ['shM','shT','shP'].forEach(k=>$('#'+k).onchange=upd);$('#shTx').oninput=()=>$('#shA').href=waLink(p.phone,$('#shTx').value);upd()}
+const KEY=n=>n===10?'🔟':String(n).split('').map(d=>d+'️⃣').join('');
+const dm=s=>s.slice(8,10)+'/'+s.slice(5,7);
+const dmy=s=>dm(s)+'/'+s.slice(0,4);
+function rangeTitle(f,t){const a=parse(f),b=parse(t),M=d=>d.toLocaleDateString('en-IN',{month:'long'});
+  if(f.slice(0,7)===t.slice(0,7))return M(a)+' '+a.getFullYear();
+  if(a.getFullYear()===b.getFullYear())return M(a)+'–'+M(b)+' '+a.getFullYear();
+  return M(a)+' '+a.getFullYear()+'–'+M(b)+' '+b.getFullYear()}
+function visitText(p,f,t,o){
+  const days=[];for(let d=f;d<=t;d=addD(d,1))days.push(d);
+  const vs=visitsOf(p);const byD={};vs.forEach(v=>byD[v.d]=v);
+  const before=vs.filter(v=>v.st==='v'&&v.d<f).length;
+  const end=vs.filter(v=>v.d<=t).map(v=>v.d).pop()||f;
+  let n=0,blocks=[],cur=null,off=null;
+  const flushOff=()=>{if(!off)return;const r=off.r.size===1?[...off.r][0]:'';
+    blocks.push({k:'o',s:`🔹 ${off.a===off.b?dm(off.a):dm(off.a)+' – '+dm(off.b)}: OFF${o.reason&&r?' ('+r+')':''}`});off=null};
+  for(const d of days){if(d>end)break;const v=byD[d];
+    if(v&&v.st==='v'){flushOff();n++;const num=o.cont?before+n:n;const tm=o.times&&(v.in||v.out)?' ('+[v.in,v.out].filter(Boolean).join('–')+')':'';
+      const line=`${KEY(num)} ${dm(d)} – Visit ${num}${tm}`;if(cur&&cur.k==='v')cur.l.push(line);else{cur={k:'v',l:[line]};blocks.push(cur)}}
+    else if(v&&v.st==='o'||(!v&&o.gaps&&n>0)){cur=null;const r=v?.r||'';if(off&&addD(off.b,1)===d){off.b=d;if(r)off.r.add(r)}else{flushOff();off={a:d,b:d,r:new Set(r?[r]:[])}}}
+    else{}}
+  flushOff();
+  let s=`🏠 Physiotherapy Home Visit – ${rangeTitle(f,t)}\n\n👤 ${p.name}\n📅 Visit Period: ${dmy(f)} to ${dmy(t)}\n\n`;
+  s+=blocks.map(b=>b.k==='v'?b.l.join('\n'):b.s).join('\n\n');
+  s+=`\n\n✅ Total Visits Completed: ${n}`;
+  if(o.pay){s+=`\n💰 Fee: ${rs(p.fee)} × ${n} = ${rs(billed(p,f,t))}\n💵 Paid in this period: ${rs(paid(p,f,t))}\n🧾 Total due: ${rs(Math.max(0,due(p)))}`}
+  s+=`\n\n– ${uname(p.owner)}`;return s}
+function shareSheet(id){const p=S.patients[id];const t0=today(),d0=parse(t0);
+  const vs=visitsOf(p),firstV=vs[0]?.d||p.startDate||t0,lastV=vs.length?vs[vs.length-1].d:t0;
+  const pre={month:[iso(new Date(d0.getFullYear(),d0.getMonth(),1)),t0],last:[iso(new Date(d0.getFullYear(),d0.getMonth()-1,1)),iso(new Date(d0.getFullYear(),d0.getMonth(),0))],all:[firstV<(p.startDate||firstV)?firstV:(p.startDate||firstV),lastV]};
+  if(calM&&calM.id===id&&calM.m!==t0.slice(0,7)){const [y,m]=calM.m.split('-').map(Number);pre.cal=[calM.m+'-01',iso(new Date(y,m,0))]}
+  const start=pre.cal||pre.all;
+  openSheet(`<div class="row"><h2>WhatsApp visit summary</h2><button class="btn sm" data-a="close">Close</button></div>
+  <div class="chips"><button class="chip" data-r="all">Full treatment</button><button class="chip" data-r="month">This month</button><button class="chip" data-r="last">Last month</button></div>
+  <div class="grid2"><div><label for="shF">From</label><input type="date" id="shF" value="${start[0]}"></div><div><label for="shTo">To</label><input type="date" id="shTo" value="${start[1]}"></div></div>
+  ${[['shG','Count unmarked days between visits as OFF',1],['shR','Show OFF reasons',0],['shT','Show entry–exit times',0],['shC','Continue visit numbers from earlier sessions',0],['shP','Show fee, payment & due',0]].map(([k,l,c])=>`<label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px;margin:8px 0"><input type="checkbox" id="${k}" ${c?'checked':''} style="width:22px;min-height:22px;flex:none"> ${l}</label>`).join('')}
+  <textarea id="shTx" style="min-height:300px;margin-top:6px;font-size:15px"></textarea>
+  <div class="row" style="margin-top:10px"><button class="btn" data-a="copy">Copy</button><span class="sp"></span><a class="btn pri" id="shA" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Send on WhatsApp</a></div>
+  <p class="mut">${p.phone?'Sends to '+esc(p.phone)+'. ':'No phone saved — WhatsApp will ask whom to send to. '}You can edit the text before sending.</p>`);
+  const upd=()=>{let f=$('#shF').value,t=$('#shTo').value;if(!f||!t)return;if(t<f)[f,t]=[t,f];
+    const s=visitText(p,f,t,{gaps:$('#shG').checked,reason:$('#shR').checked,times:$('#shT').checked,cont:$('#shC').checked,pay:$('#shP').checked});
+    $('#shTx').value=s;$('#shA').href=waLink(p.phone,s)};
+  $('#sheet').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const r=pre[b.dataset.r];$('#shF').value=r[0];$('#shTo').value=r[1];upd()});
+  ['shF','shTo','shG','shR','shT','shC','shP'].forEach(k=>$('#'+k).onchange=upd);$('#shTx').oninput=()=>$('#shA').href=waLink(p.phone,$('#shTx').value);upd()}
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;const a=el.dataset.a,id=el.dataset.id,p=id&&S.patients[id];
