@@ -116,7 +116,7 @@ const MODES=['Cash','UPI','Bank','Other'];
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 
-const S={settings:{users:[{id:'u1',name:'Dr. Darpan Vanavi'},{id:'u2',name:'User 2'}],fee:500,locums:[],covers:[],lpaid:[]},patients:{},me:lsGet('dv_me',null),tab:lsGet('dv_tab','today'),date:today(),filt:'mine',pfilt:'active',q:'',rp:'month',rFrom:addD(today(),-30),rTo:today(),rUser:'all',mode:'loading',db:null};
+const S={settings:{users:[{id:'u1',name:'Dr. Darpan Vanavi'},{id:'u2',name:'User 2'}],fee:500,locums:[],covers:[],lpaid:[],base:{country:'India',state:'Gujarat',city:'Vadodara'}},patients:{},me:lsGet('dv_me',null),tab:lsGet('dv_tab','today'),city:'',date:today(),filt:'mine',pfilt:'active',q:'',rp:'month',rFrom:addD(today(),-30),rTo:today(),rUser:'all',mode:'loading',db:null};
 
 /* ---------- storage: shared db when available, else this device ---------- */
 const local=lsGet('dv_local',null);
@@ -173,6 +173,11 @@ function sessNo(p,d){let n=0;for(const v of visitsOf(p)){if(v.st==='v'&&v.d<=d)n
 const billed=(p,from,to)=>visitsOf(p).filter(v=>v.st==='v'&&(!from||v.d>=from)&&(!to||v.d<=to)).reduce((a,v)=>a+(+v.fee||+p.fee||0),0);
 const paid=(p,from,to)=>(p.pays||[]).filter(x=>(!from||x.d>=from)&&(!to||x.d<=to)).reduce((a,x)=>a+(+x.amt||0),0);
 const due=p=>billed(p)-paid(p);
+const BASE=()=>({country:'India',state:'Gujarat',city:'Vadodara',...(S.settings.base||{})});
+const locOf=p=>{const b=BASE();return{country:p.country||b.country,state:p.state||b.state,city:p.city||b.city}};
+const placeTxt=(p,full)=>{const l=locOf(p),b=BASE();const parts=[p.area,l.city];if(full||l.state!==b.state)parts.push(l.state);if(full||l.country!==b.country)parts.push(l.country);return parts.filter(Boolean).join(', ')};
+const STATES=['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Andaman and Nicobar Islands','Chandigarh','Dadra and Nagar Haveli and Daman and Diu','Delhi','Jammu and Kashmir','Ladakh','Lakshadweep','Puducherry'];
+const usedVals=k=>[...new Set(Object.values(S.patients).map(p=>locOf(p)[k]).filter(Boolean))].sort();
 const LOC=()=>S.settings.locums||[];
 const locById=id=>LOC().find(l=>l.id===id);
 const byName=b=>!b?'':String(b).startsWith('L:')?(locById(b.slice(2))?.name||'Locum'):uname(b);
@@ -184,7 +189,7 @@ const lCost=(p,f,t)=>(p.visits||[]).filter(v=>v.st==='v'&&isL(v)&&(!f||v.d>=f)&&
 const ordSort=(a,b)=>((+a.order||999)-(+b.order||999))||(a.area||'').localeCompare(b.area||'')||a.name.localeCompare(b.name);
 const byOpts=sel=>S.settings.users.map(u=>`<option value="${esc(u.id)}" ${sel===u.id?'selected':''}>Done by ${esc(u.name)}</option>`).join('')+LOC().map(l=>`<option value="L:${esc(l.id)}" ${sel==='L:'+l.id?'selected':''}>Locum: ${esc(l.name)}</option>`).join('');
 const remindText=p=>`Namaste ${p.name}, a gentle reminder that physiotherapy fees of ${rs(due(p))} are pending (${sessNo(p,'9999')} sessions till date). You can pay by cash or UPI. Thank you – ${uname(p.owner)}`;
-const dayList=(d,pts,l)=>`Hello ${l?.name||''}, visit list for ${fmtDay(d)}:\n\n`+pts.map((p,i)=>`${i+1}. ${p.name}${p.age?' ('+p.age+' y)':''}\n   ${[p.address,p.area].filter(Boolean).join(', ')}${p.phone?'\n   Ph: '+p.phone:''}${p.diagnosis?'\n   Dx: '+p.diagnosis:''}${p.plan?'\n   Plan: '+p.plan:''}`).join('\n\n')+`\n\nPlease message me after each visit with entry–exit time. Thank you.`;
+const dayList=(d,pts,l)=>`Hello ${l?.name||''}, visit list for ${fmtDay(d)}:\n\n`+pts.map((p,i)=>`${i+1}. ${p.name}${p.age?' ('+p.age+' y)':''}\n   ${[p.address,placeTxt(p)].filter(Boolean).join(', ')}${p.phone?'\n   Ph: '+p.phone:''}${p.diagnosis?'\n   Dx: '+p.diagnosis:''}${p.plan?'\n   Plan: '+p.plan:''}`).join('\n\n')+`\n\nPlease message me after each visit with entry–exit time. Thank you.`;
 function coverBanner(d){return (S.settings.covers||[]).filter(c=>c.from<=d&&c.to>=d).map(c=>{const l=locById(c.locum);const pts=Object.values(S.patients).filter(p=>p.status==='active'&&p.owner===c.user&&(!p.startDate||p.startDate<=d)).sort(ordSort);
   return `<div class="card" style="border:2px solid var(--acc)"><b>${esc(uname(c.user))} is away</b> · visits covered by <b>${esc(l?.name||'locum')}</b> till ${esc(fmtD(c.to))}<div class="mut">Ticking ✓ fills in the locum and their pay (${rs(l?.rate)}).</div><div class="row" style="margin-top:8px"><a class="btn sm pri" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(waLink(l?.phone,dayList(d,pts,l)))}">Send this day's list (${pts.length}) to ${esc(l?.name||'locum')}</a></div></div>`}).join('')}
 function painChart(p){const pts=visitsOf(p).filter(v=>v.st==='v'&&v.pain!==''&&v.pain!=null&&!isNaN(+v.pain)).slice(-20);if(pts.length<2)return '';const W=320,H=120,px=i=>16+i*(W-32)/(pts.length-1),py=y=>12+(10-y)*(H-36)/10;
@@ -218,7 +223,7 @@ function vToday(){
   <div class="row"><input type="date" id="dPick" value="${d}" style="max-width:180px"><span class="mut">${vis} visited · ${done-vis} off · ${list.length-done} left</span></div>
   ${coverBanner(d)}
   ${userChips(S.filt,'filt')}
-  ${list.length?list.map(p=>{const v=vOn(p,d);const n=v?.st==='v'?(v.s||sessNo(p,d)):sessNo(p,d)+1;return `<div class="card pt"><div data-a="open" data-id="${esc(p.id)}" style="cursor:pointer"><h3>${esc(p.name)}</h3><div class="meta">${esc([p.area,p.diagnosis].filter(Boolean).join(' · '))}${S.filt!=='mine'?' · '+esc(uname(p.owner)):''}</div><div class="meta">Session ${n}${due(p)>0?' · Due '+rs(due(p)):''}</div></div>
+  ${list.length?list.map(p=>{const v=vOn(p,d);const n=v?.st==='v'?(v.s||sessNo(p,d)):sessNo(p,d)+1;return `<div class="card pt"><div data-a="open" data-id="${esc(p.id)}" style="cursor:pointer"><h3>${esc(p.name)}</h3><div class="meta">${esc([placeTxt(p),p.diagnosis].filter(Boolean).join(' · '))}${S.filt!=='mine'?' · '+esc(uname(p.owner)):''}</div><div class="meta">Session ${n}${due(p)>0?' · Due '+rs(due(p)):''}</div></div>
     <div class="acts"><button class="tick v ${v?.st==='v'?'on':''}" data-a="mark" data-id="${esc(p.id)}" data-st="v" aria-label="Mark visited">✓</button><button class="tick o ${v?.st==='o'?'on':''}" data-a="mark" data-id="${esc(p.id)}" data-st="o" aria-label="Mark OFF">OFF</button></div>
     ${v?.st==='v'?`<div class="extra"><select data-a="vt" data-k="by" data-id="${esc(p.id)}" style="width:auto;min-height:38px;padding:4px 8px" aria-label="Done by">${byOpts(v.by||p.owner)}</select>${isL(v)?`<span>Pay ₹<input type="number" inputmode="numeric" style="width:84px" value="${esc(v.lpay??'')}" data-a="vt" data-k="lpay" data-id="${esc(p.id)}" aria-label="Locum pay"></span>`:''}</div>
     <div class="extra">In <input type="time" value="${esc(v.in||'')}" data-a="vt" data-k="in" data-id="${esc(p.id)}"> Out <input type="time" value="${esc(v.out||'')}" data-a="vt" data-k="out" data-id="${esc(p.id)}"></div>
@@ -228,12 +233,13 @@ function vToday(){
 
 function vPatients(){
   const q=S.q.toLowerCase();
-  const list=Object.values(S.patients).filter(p=>(S.pfilt==='all'||p.status===S.pfilt)&&ownerFilter(p,S.filt)&&(!q||[p.name,p.phone,p.area,p.diagnosis].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name));
+  const list=Object.values(S.patients).filter(p=>(S.pfilt==='all'||p.status===S.pfilt)&&ownerFilter(p,S.filt)&&(!S.city||locOf(p).city===S.city)&&(!q||[p.name,p.phone,p.area,p.diagnosis,locOf(p).city,locOf(p).state].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name));
   return `<div class="dhead"><h1>Patients</h1><button class="btn acc" data-a="newp">+ Add</button></div>
-  <input id="pq" placeholder="Search name, phone, area, diagnosis" value="${esc(S.q)}">
+  <input id="pq" placeholder="Search name, phone, place, diagnosis" value="${esc(S.q)}">
   <div class="chips" style="margin-top:8px">${[['active','Active'],['paused','Paused'],['discharged','Discharged'],['all','All']].map(([k,l])=>`<button class="chip ${S.pfilt===k?'on':''}" data-a="pfilt" data-v="${k}">${l} (${Object.values(S.patients).filter(p=>(k==='all'||p.status===k)&&ownerFilter(p,S.filt)).length})</button>`).join('')}</div>
   ${userChips(S.filt,'filt')}
-  ${list.length?list.map(p=>`<div class="card pt" data-a="open" data-id="${esc(p.id)}" style="cursor:pointer"><div><h3>${esc(p.name)}</h3><div class="meta">${esc([p.age&&p.age+' y',p.area,p.diagnosis].filter(Boolean).join(' · '))}</div><div class="meta">${esc(uname(p.owner))} · ${sessNo(p,'9999')} sessions</div></div><div style="text-align:right"><span class="badge">${esc(p.status)}</span>${due(p)>0?`<div style="color:var(--acc);font-weight:700;margin-top:4px">${rs(due(p))}</div><div class="mut">due</div>`:''}</div></div>`).join(''):`<div class="empty"><h3>No patients found</h3><p>Try another filter, or add a new patient.</p></div>`}`;
+  ${usedVals('city').length>1?`<div class="chips"><button class="chip ${!S.city?'on':''}" data-a="cityf" data-v="">All places</button>${usedVals('city').map(c=>`<button class="chip ${S.city===c?'on':''}" data-a="cityf" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>`:''}
+  ${list.length?list.map(p=>`<div class="card pt" data-a="open" data-id="${esc(p.id)}" style="cursor:pointer"><div><h3>${esc(p.name)}</h3><div class="meta">${esc([p.age&&p.age+' y',p.diagnosis].filter(Boolean).join(' · '))}</div><div class="meta">${esc(placeTxt(p))}</div><div class="meta">${esc(uname(p.owner))} · ${sessNo(p,'9999')} sessions</div></div><div style="text-align:right"><span class="badge">${esc(p.status)}</span>${due(p)>0?`<div style="color:var(--acc);font-weight:700;margin-top:4px">${rs(due(p))}</div><div class="mut">due</div>`:''}</div></div>`).join(''):`<div class="empty"><h3>No patients found</h3><p>Try another filter, or add a new patient.</p></div>`}`;
 }
 
 function period(){const t=today(),d=parse(t);
@@ -271,12 +277,16 @@ function vSettings(){const st=S.settings;
   ${st.users.map((u,i)=>`<label for="un${i}">User ${i+1} name</label><input id="un${i}" value="${esc(u.name)}"><label for="up${i}">PIN for user ${i+1} (optional, numbers only)</label><input id="up${i}" inputmode="numeric" maxlength="6" autocomplete="off" value="${esc(u.pin||'')}">`).join('')}
   <label for="dfee">Default fee per session (₹)</label><input id="dfee" type="number" inputmode="numeric" value="${esc(st.fee)}">
   <div class="row" style="margin-top:12px"><button class="btn pri" data-a="saveset">Save</button><span class="sp"></span><button class="btn" data-a="logout">Switch user</button>${S.mode==='sb'?'<button class="btn" data-a="signout">Sign out</button>':''}</div></div>
+  <div class="card"><h3>Your base location</h3><p class="mut">New patients start with this place. Patients added before location existed use it too.</p>
+  <div class="grid2"><div><label for="bcity">City / village</label><input id="bcity" list="dl_bcity" value="${esc(BASE().city)}"></div><div><label for="bstate">State</label><input id="bstate" list="dl_bstate" value="${esc(BASE().state)}"></div></div>
+  <label for="bcountry">Country</label><input id="bcountry" value="${esc(BASE().country)}"><datalist id="dl_bcity">${usedVals('city').map(c=>`<option value="${esc(c)}">`).join('')}</datalist><datalist id="dl_bstate">${STATES.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+  <div class="row" style="margin-top:12px"><button class="btn pri" data-a="savebase">Save location</button>${Object.values(S.patients).some(p=>!p.city)?`<button class="btn" data-a="fillloc">Fill location for ${Object.values(S.patients).filter(p=>!p.city).length} older patients</button>`:''}</div></div>
   <div class="card"><h3>Locums</h3><p class="mut">People who visit your patients when you are away.</p>${LOC().map(l=>`<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0"><div class="sp"><b>${esc(l.name)}</b><div class="mut">${esc(l.phone||'no phone')} · ${rs(l.rate)} per visit</div></div><button class="btn sm" data-a="editl" data-l="${esc(l.id)}">Edit</button></div>`).join('')||'<p class="mut">No locums yet.</p>'}<button class="btn" style="margin-top:10px" data-a="editl">+ Add locum</button></div>
   <div class="card"><h3>Away dates (locum cover)</h3><p class="mut">On these dates, ticking ✓ for that therapist's patients records the visit as done by the locum, with their pay.</p>${(S.settings.covers||[]).slice().sort((a,b)=>a.from<b.from?1:-1).map(c=>`<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0"><div class="sp"><b>${esc(uname(c.user))}</b> away ${esc(fmtD(c.from))} – ${esc(fmtD(c.to))}<div class="mut">Covered by ${esc(locById(c.locum)?.name||'removed locum')}${c.note?' · '+esc(c.note):''}</div></div><button class="btn sm ghost" data-a="delcover" data-c="${esc(c.id)}" aria-label="Remove away dates">✕</button></div>`).join('')}
   ${LOC().length?'<button class="btn" style="margin-top:10px" data-a="addcover">+ Add away dates</button>':'<p class="mut">Add a locum first.</p>'}</div>
   <div class="card"><h3>Data</h3><p class="mut">${S.mode==='sb'?'Saved online in your Supabase and shared live between both phones.':S.mode==='db'?'Saved online and shared with everyone you share this app with (share it as Contributor or Editor so they can add entries).':'Saved only in this browser. Export a backup regularly.'}</p>
   <div class="row"><button class="btn" data-a="export">Export backup</button><button class="btn" data-a="import">Import backup</button><button class="btn" data-a="csv">Import patients from CSV</button></div>
-  <p class="mut" style="margin-top:8px">CSV columns (first row): name, phone, age, gender, address, area, diagnosis, fee, startDate (YYYY-MM-DD), owner (1 or 2). Export your Google Sheet as CSV.</p></div>
+  <p class="mut" style="margin-top:8px">CSV columns (first row): name, phone, age, gender, address, area, city, state, country, diagnosis, fee, startDate (YYYY-MM-DD), owner (1 or 2). Export your Google Sheet as CSV.</p></div>
   <p class="mut" style="text-align:center">${Object.keys(S.patients).length} patients stored</p>`;
 }
 
@@ -289,7 +299,7 @@ function openPatient(id){const p=S.patients[id];if(!p)return;if(!calM||calM.id!=
   for(let i=1;i<=days;i++){const d=calM.m+'-'+pad(i),v=vOn(p,d);cal+=`<div class="${v?v.st:''} ${d===today()?'t':''}">${i}</div>`}
   const log=(p.log||[]).slice().reverse();
   openSheet(`<div class="row"><h2>${esc(p.name)}</h2><button class="btn sm" data-a="close">Close</button></div>
-  <p class="mut">${esc([p.age&&p.age+' y',p.gender,p.diagnosis].filter(Boolean).join(' · '))}<br>${esc([p.address,p.area].filter(Boolean).join(', '))}${p.phone?'<br>📞 '+esc(p.phone):''}<br>Therapist: <b>${esc(uname(p.owner))}</b> · Fee ${rs(p.fee)} · <span class="badge">${esc(p.status)}</span></p>
+  <p class="mut">${esc([p.age&&p.age+' y',p.gender,p.diagnosis].filter(Boolean).join(' · '))}<br>${esc([p.address,placeTxt(p,true)].filter(Boolean).join(', '))}${p.phone?'<br>📞 '+esc(p.phone):''}<br>Therapist: <b>${esc(uname(p.owner))}</b> · Fee ${rs(p.fee)} · <span class="badge">${esc(p.status)}</span></p>
   <div class="stats"><div class="stat"><b>${sessNo(p,'9999')}</b><span>Total sessions</span></div><div class="stat"><b>${rs(billed(p))}</b><span>Billed</span></div><div class="stat"><b>${rs(paid(p))}</b><span>Paid</span></div><div class="stat due"><b>${rs(due(p))}</b><span>Due</span></div></div>
   ${painChart(p)}
   <div class="row" style="gap:6px">${due(p)>0?`<a class="btn sm acc" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(waLink(p.phone,remindText(p)))}">Remind due</a>`:''}<button class="btn sm" data-a="editp" data-id="${esc(id)}">Edit</button><button class="btn sm" data-a="payp" data-id="${esc(id)}">+ Payment</button><button class="btn sm" data-a="addv" data-id="${esc(id)}">+ Past visit</button><button class="btn sm" data-a="hand" data-id="${esc(id)}">Handover</button>
@@ -310,7 +320,10 @@ function editPatient(id){const p=id?S.patients[id]:{owner:S.me,fee:S.settings.fe
   <div class="grid2"><div><label for="f_age">Age</label><input id="f_age" type="number" inputmode="numeric" value="${esc(p.age||'')}"></div><div><label for="f_gender">Gender</label><select id="f_gender">${['','Male','Female','Other'].map(g=>`<option ${p.gender===g?'selected':''}>${g}</option>`).join('')}</select></div></div>
   <label for="f_phone">Phone (WhatsApp)</label><input id="f_phone" type="tel" value="${esc(p.phone||'')}">
   <label for="f_address">Address</label><input id="f_address" value="${esc(p.address||'')}">
-  <label for="f_area">Area / locality</label><input id="f_area" value="${esc(p.area||'')}">
+  <label for="f_area">Area / locality</label><input id="f_area" value="${esc(p.area||'')}" placeholder="e.g. Alkapuri, Akota">
+  <div class="grid2"><div><label for="f_city">City / village</label><input id="f_city" list="dl_city" value="${esc(id?locOf(p).city:BASE().city)}"></div><div><label for="f_state">State</label><input id="f_state" list="dl_state" value="${esc(id?locOf(p).state:BASE().state)}"></div></div>
+  <label for="f_country">Country</label><input id="f_country" list="dl_country" value="${esc(id?locOf(p).country:BASE().country)}">
+  <datalist id="dl_city">${usedVals('city').map(c=>`<option value="${esc(c)}">`).join('')}</datalist><datalist id="dl_state">${STATES.map(c=>`<option value="${esc(c)}">`).join('')}</datalist><datalist id="dl_country"><option value="India">${usedVals('country').filter(c=>c!=='India').map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
   <label for="f_diagnosis">Diagnosis / condition</label><input id="f_diagnosis" value="${esc(p.diagnosis||'')}">
   <label for="f_plan">Treatment plan (sent to locum with visit list)</label><input id="f_plan" value="${esc(p.plan||'')}" placeholder="e.g. Quads sets, SLR, gait training 15 min">
   <label for="f_order">Route order on Today list (1 = first visit)</label><input id="f_order" type="number" inputmode="numeric" value="${esc(p.order||'')}">
@@ -319,7 +332,7 @@ function editPatient(id){const p=id?S.patients[id]:{owner:S.me,fee:S.settings.fe
   <label for="f_notes">Notes</label><textarea id="f_notes">${esc(p.notes||'')}</textarea>
   <button class="btn pri" style="width:100%;margin-top:14px">Save patient</button></form>`);
   $('#pf').onsubmit=e=>{e.preventDefault();const n={...(id?S.patients[id]:{id:uid(),visits:[],pays:[],log:[{d:today(),t:'Patient added'}],status:'active'})};
-    ['name','age','gender','phone','address','area','diagnosis','plan','order','fee','startDate','owner','notes'].forEach(k=>n[k]=$('#f_'+k).value.trim());n.fee=+n.fee||0;
+    ['name','age','gender','phone','address','area','city','state','country','diagnosis','plan','order','fee','startDate','owner','notes'].forEach(k=>n[k]=$('#f_'+k).value.trim());n.fee=+n.fee||0;
     savePatient(n);closeSheet();toast('Saved');if(id)openPatient(id)}}
 
 function setVisit(p,d,st,extra={}){const n={...p,visits:(p.visits||[]).filter(v=>v.d!==d)};
@@ -366,6 +379,9 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
   case 'logout':S.me=null;lsSet('dv_me',null);render();break;
   case 'signup':doAuth(true);break;
   case 'forgot':doForgot();break;
+  case 'cityf':S.city=el.dataset.v||'';render();break;
+  case 'savebase':S.settings={...S.settings,base:{city:$('#bcity').value.trim()||'Vadodara',state:$('#bstate').value.trim()||'Gujarat',country:$('#bcountry').value.trim()||'India'}};saveSettings();toast('Base location saved');break;
+  case 'fillloc':{const b=BASE(),ps=Object.values(S.patients).filter(p=>!p.city);ask(`Set ${b.city}, ${b.state}, ${b.country} for ${ps.length} patients without a location?`,async()=>{for(const p of ps)await savePatient({...p,city:b.city,state:b.state,country:b.country});toast('Location filled for '+ps.length)},'Fill');break}
   case 'signout':S.sb?.auth.signOut();break;
   case 'tab':S.tab=el.dataset.t;lsSet('dv_tab',S.tab);render();scrollTo(0,0);break;
   case 'day':S.date=addD(S.date,+el.dataset.n);render();break;
@@ -409,7 +425,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
   case 'export':{const t=JSON.stringify({app:'DV',exported:new Date().toISOString(),settings:S.settings,patients:S.patients});openSheet(`<div class="row"><h2>Backup</h2><button class="btn sm" data-a="close">Close</button></div><p class="mut">Copy this text and save it in a note, email or Drive file. Import it back here any time.</p><textarea id="exTx" style="min-height:240px" readonly>${esc(t)}</textarea><button class="btn pri" style="margin-top:10px" data-a="copy">Copy backup</button>`);break}
   case 'import':pick('.json,.txt,application/json',async f=>{try{const j=JSON.parse(await f.text());const ps=Object.values(j.patients||{});ask(`Import ${ps.length} patients from backup? Patients with the same ID will be replaced.`,async()=>{if(j.settings){S.settings={...S.settings,...j.settings};await saveSettings()}for(const p of ps)await savePatient(p);toast('Imported '+ps.length)},'Import')}catch(er){toast('That file is not a DV backup')}});break;
   case 'csv':pick('.csv,text/csv',async f=>{const rows=csvParse(await f.text());if(rows.length<2){toast('No rows found');return}const h=rows[0].map(x=>x.trim().toLowerCase());const g=(r,k)=>{const i=h.indexOf(k.toLowerCase());return i<0?'':(r[i]||'').trim()};
-    const ps=rows.slice(1).filter(r=>g(r,'name')).map(r=>{const o=g(r,'owner');return{id:uid(),name:g(r,'name'),phone:g(r,'phone'),age:g(r,'age'),gender:g(r,'gender'),address:g(r,'address'),area:g(r,'area'),diagnosis:g(r,'diagnosis'),fee:+g(r,'fee')||S.settings.fee,startDate:g(r,'startdate')||today(),owner:o==='2'?'u2':'u1',status:'active',visits:[],pays:[],log:[{d:today(),t:'Imported from CSV'}]}});
+    const ps=rows.slice(1).filter(r=>g(r,'name')).map(r=>{const o=g(r,'owner');return{id:uid(),name:g(r,'name'),phone:g(r,'phone'),age:g(r,'age'),gender:g(r,'gender'),address:g(r,'address'),area:g(r,'area'),city:g(r,'city')||g(r,'village')||BASE().city,state:g(r,'state')||BASE().state,country:g(r,'country')||BASE().country,diagnosis:g(r,'diagnosis'),fee:+g(r,'fee')||S.settings.fee,startDate:g(r,'startdate')||today(),owner:o==='2'?'u2':'u1',status:'active',visits:[],pays:[],log:[{d:today(),t:'Imported from CSV'}]}});
     ask(`Add ${ps.length} patients from CSV?`,async()=>{for(const p of ps)await savePatient(p);toast('Added '+ps.length)},'Add')});break;
   }});
 function pick(accept,cb){const f=$('#fileIn');f.value='';f.accept=accept;f.onchange=()=>{if(f.files[0])cb(f.files[0])};f.click()}
