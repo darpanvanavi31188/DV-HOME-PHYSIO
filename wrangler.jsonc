@@ -1,0 +1,7 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dv-home-physio",
+  "compatibility_date": "2026-11-29",
+  "observability": { "enabled": true },
+  "assets": { "directory": "." }
+}

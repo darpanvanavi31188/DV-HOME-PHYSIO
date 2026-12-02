@@ -16,3 +16,5 @@ Single file: `index.html`. Deploy as a static site (e.g. Vercel).
 2. Run `supabase.sql` in the project's SQL editor.
 3. Put the Project URL and publishable key in `config.js`.
 4. Open the site, and both users tap **Create account** once. Only the first 2 accounts get access.
+
+Live app: https://dv-home-physio.darpan-vanavi31188.workers.dev (Cloudflare, deploys on every push to main)
