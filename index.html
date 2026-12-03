@@ -144,38 +144,43 @@ async function sbLoad(){S.mode='sb';
   const [c,p]=await Promise.all([S.sb.from('dv_config').select('data').eq('id','main').maybeSingle(),S.sb.from('dv_patients').select('id,data')]);
   if(p.error){S.mode='auth';S.authMsg=p.error.message.includes('permission')||p.error.code==='42501'?'This account does not have access to DV.':p.error.message;render();return}
   if(c.data)S.settings={...S.settings,...c.data.data};
-  try{const u=(await S.sb.auth.getUser()).data.user;S.uid=u?.id;const {data:lg}=await S.sb.from('dv_logins').select('login_id,app_user').eq('user_id',S.uid).maybeSingle();S.myLogin=lg||null;if(lg?.app_user&&S.settings.users.find(x=>x.id===lg.app_user)){S.me=lg.app_user;lsSet('dv_me',S.me)}}catch(e){}
+  try{const u=(await S.sb.auth.getUser()).data.user;S.uid=u?.id;S.myEmail=u?.email||'';const {data:lg}=await S.sb.from('dv_logins').select('login_id,app_user').eq('user_id',S.uid).maybeSingle();S.myLogin=lg||null;if(lg?.app_user&&S.settings.users.find(x=>x.id===lg.app_user)){S.me=lg.app_user;lsSet('dv_me',S.me)}}catch(e){}
   const m={};(p.data||[]).forEach(r=>m[r.id]=r.data);S.patients=m;render();
   if(!S.chan)S.chan=S.sb.channel('dv').on('postgres_changes',{event:'*',schema:'public',table:'dv_patients'},x=>{if(x.eventType==='DELETE')delete S.patients[x.old.id];else S.patients[x.new.id]=x.new.data;render()})
     .on('postgres_changes',{event:'*',schema:'public',table:'dv_config'},x=>{if(x.new&&x.new.data){S.settings={...S.settings,...x.new.data};render()}}).subscribe()}
-function vAuth(){if(S.recover)return `<form class="login" id="newpf"><span class="logo">DV</span><h1 style="font-size:28px">Set a new password</h1>${S.authMsg?`<p style="color:var(--off)">${esc(S.authMsg)}</p>`:''}<label for="np1" style="text-align:left">New password</label><input id="np1" type="password" autocomplete="new-password" required minlength="6"><label for="np2" style="text-align:left">Type it again</label><input id="np2" type="password" autocomplete="new-password" required minlength="6"><button class="btn pri">Save password</button></form>`;
+function vAuth(){if(S.recover)return `<form class="login" id="newpf"><span class="logo">DV</span><h1 style="font-size:28px">Set a new PIN</h1>${S.authMsg?`<p style="color:var(--off)">${esc(S.authMsg)}</p>`:''}<label for="np1" style="text-align:left">New PIN (4–6 digits)</label><input id="np1" type="password" inputmode="numeric" autocomplete="new-password" required pattern="[0-9]{4,6}"><label for="np2" style="text-align:left">PIN again</label><input id="np2" type="password" inputmode="numeric" autocomplete="new-password" required pattern="[0-9]{4,6}"><button class="btn pri">Save PIN</button></form>`;
   if(S.newId)return `<form class="login" id="newidf"><span class="logo">DV</span><h1 style="font-size:28px">Create your login</h1><p class="mut">Pick a number as your User ID and a 4–6 digit PIN.</p>${S.authMsg?`<p style="color:var(--off)">${esc(S.authMsg)}</p>`:''}
   <label for="ni" style="text-align:left">User ID (numbers, e.g. 1234)</label><input id="ni" inputmode="numeric" autocomplete="username" required pattern="[0-9]{3,10}">
   <label for="np" style="text-align:left">PIN (4–6 digits)</label><input id="np" type="password" inputmode="numeric" autocomplete="new-password" required pattern="[0-9]{4,6}">
   <label for="np9" style="text-align:left">PIN again</label><input id="np9" type="password" inputmode="numeric" autocomplete="new-password" required pattern="[0-9]{4,6}">
+  <label for="nem" style="text-align:left">Email for forgotten PIN (recommended)</label><input id="nem" type="email" autocomplete="email" placeholder="you@gmail.com">
   <button class="btn pri">Create login</button><button type="button" class="btn ghost" data-a="backsignin">Back to sign in</button></form>`;
   return `<form class="login" id="authf"><span class="logo">DV</span><h1 style="font-size:28px">Sign in</h1>${S.authMsg?`<p style="color:var(--off)">${esc(S.authMsg)}</p>`:''}
   <label for="ae" style="text-align:left">User ID</label><input id="ae" inputmode="numeric" autocomplete="username" required placeholder="e.g. 1234">
   <label for="ap" style="text-align:left">PIN</label><input id="ap" type="password" inputmode="numeric" autocomplete="current-password" required placeholder="••••">
-  <button class="btn pri">Sign in</button><button type="button" class="btn" data-a="signup">New user? Create login</button><p class="mut" style="margin-top:14px">Email login still works: type your email and password above.</p></form>`}
+  <button class="btn pri">Sign in</button><button type="button" class="btn" data-a="signup">New user? Create login</button><button type="button" class="btn ghost" data-a="forgot">Forgot PIN?</button><p class="mut" style="margin-top:14px">Email login still works: type your email and password above.</p></form>`}
 const PADPW=k=>/^\d{4,6}$/.test(k)?'dv#'+k+'#'+[...k].reverse().join('')+'!':k;
 const ID_DOMAIN='@dv-home-physio.app';
 async function emailFor(x){x=x.trim();if(x.includes('@'))return x.toLowerCase();const {data,error}=await S.sb.rpc('dv_email_for',{lid:x});if(error)return null;return data||null}
 async function doNewId(){const id=$('#ni').value.trim(),a=$('#np').value.trim(),b=$('#np9').value.trim();
   if(!/^\d{3,10}$/.test(id)){S.authMsg='User ID must be 3–10 numbers.';render();return}if(!/^\d{4,6}$/.test(a)){S.authMsg='PIN must be 4–6 numbers.';render();return}if(a!==b){S.authMsg='The two PINs do not match.';render();return}
   if(await emailFor(id)){S.authMsg='That User ID is taken. Pick another number.';render();return}
-  const email=id+ID_DOMAIN,password=PADPW(a);let r=await S.sb.auth.signUp({email,password});
+  const em=($('#nem').value||'').trim().toLowerCase();if(em&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){S.authMsg='That email does not look right.';render();return}
+  const email=em||id+ID_DOMAIN,password=PADPW(a);let r=await S.sb.auth.signUp({email,password});
   if(r.error&&!/registered/i.test(r.error.message)){S.authMsg=r.error.message;render();return}
+  if(r.data?.user&&Array.isArray(r.data.user.identities)&&r.data.user.identities.length===0){S.authMsg='That email already has a DV login. Go back and sign in with it.';render();return}
   r=await S.sb.auth.signInWithPassword({email,password});if(r.error){S.authMsg=r.error.message;render();return}
   const {error}=await S.sb.from('dv_logins').insert({user_id:r.data.user.id,login_id:id});
   if(error){S.authMsg='Login created, but DV already has its 2 users, so this login has no access.';await S.sb.auth.signOut();S.newId=false;render();return}
   S.newId=false;S.authMsg='';toast('Login created — remember ID '+id);sbLoad()}
-async function doForgot(){const email=$('#ae').value.trim();if(!email){S.authMsg='Type your email above, then tap Forgot password.';render();return}
+async function doForgot(){const who=$('#ae').value.trim();if(!who){S.authMsg='Type your User ID (or email) above, then tap Forgot PIN.';render();return}
+  const email=await emailFor(who);if(!email){S.authMsg='User ID '+who+' not found.';render();return}
+  if(email.endsWith(ID_DOMAIN)){S.authMsg='This login has no recovery email. The other DV user can sign in and you can add one in Settings → Login & recovery.';render();return}
   const {error}=await S.sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
-  S.authMsg=error?error.message:'Password reset email sent to '+email+'. Open it on this device (check Spam too) and tap the link.';render()}
-async function doNewPass(){const a=$('#np1').value,b=$('#np2').value;if(a.length<6){S.authMsg='Use at least 6 characters.';render();return}if(a!==b){S.authMsg='The two passwords do not match.';render();return}
-  const {error}=await S.sb.auth.updateUser({password:a});if(error){S.authMsg=error.message;render();return}
-  S.recover=false;S.authMsg='';try{history.replaceState(null,'',location.pathname)}catch(e){}toast('Password saved');sbLoad()}
+  const hide=e=>e.replace(/^(.{2}).*(@.*)$/,'$1•••$2');S.authMsg=error?error.message:'Reset link sent to '+hide(email)+'. Open it on this phone (check Spam too) and set a new PIN.';render()}
+async function doNewPass(){const a=$('#np1').value.trim(),b=$('#np2').value.trim();if(!/^\d{4,6}$/.test(a)){S.authMsg='PIN must be 4–6 numbers.';render();return}if(a!==b){S.authMsg='The two PINs do not match.';render();return}
+  const {error}=await S.sb.auth.updateUser({password:PADPW(a)});if(error){S.authMsg=error.message;render();return}
+  S.recover=false;S.authMsg='';try{history.replaceState(null,'',location.pathname)}catch(e){}toast('New PIN saved');sbLoad()}
 async function doAuth(signup){if(signup){S.newId=true;S.authMsg='';render();return}
   const who=$('#ae').value.trim(),pw=$('#ap').value;if(!who||!pw){toast('Enter your User ID and PIN');return}
   const email=await emailFor(who);if(!email){S.authMsg='User ID '+who+' not found.';render();return}
@@ -325,9 +330,11 @@ function vSettings(){const st=S.settings;
   ${st.users.map((u,i)=>`<label for="un${i}">User ${i+1} name</label><input id="un${i}" value="${esc(u.name)}"><label for="up${i}">PIN for user ${i+1} (optional, numbers only)</label><input id="up${i}" inputmode="numeric" maxlength="6" autocomplete="off" value="${esc(u.pin||'')}">`).join('')}
   <label for="dfee">Default fee per session (₹)</label><input id="dfee" type="number" inputmode="numeric" value="${esc(st.fee)}">
   <div class="row" style="margin-top:12px"><button class="btn pri" data-a="saveset">Save</button><span class="sp"></span><button class="btn" data-a="logout">Switch user</button>${S.mode==='sb'?'<button class="btn" data-a="signout">Sign out</button>':''}</div></div>
-  ${S.mode==='sb'?`<div class="card"><h3>Simple sign-in</h3><p class="mut">${S.myLogin?'Your User ID: <b>'+esc(S.myLogin.login_id)+'</b>. You can change your PIN below.':'Sign in with a short User ID and PIN instead of email and password.'}</p>
-  <div class="grid2"><div><label for="sl1">User ID (numbers)</label><input id="sl1" inputmode="numeric" autocomplete="username" value="${esc(S.myLogin?.login_id||'')}"></div><div><label for="sl2">New PIN (4–6 digits)</label><input id="sl2" type="password" inputmode="numeric" autocomplete="new-password"></div></div>
-  <button class="btn pri" style="margin-top:10px" data-a="setlogin">${S.myLogin?'Save ID / PIN':'Set up ID + PIN'}</button></div>`:''}
+  ${S.mode==='sb'?`<div class="card"><h3>Login & recovery</h3><p class="mut">${S.myLogin?'You sign in with User ID <b>'+esc(S.myLogin.login_id)+'</b>. Change anything below; leave PIN blank to keep it.':'Set a short User ID and PIN to sign in instead of email and password.'}</p>
+  <div class="grid2"><div><label for="sl1">User ID (numbers)</label><input id="sl1" inputmode="numeric" autocomplete="username" value="${esc(S.myLogin?.login_id||'')}"></div><div><label for="sl2">New PIN (4–6 digits)</label><input id="sl2" type="password" inputmode="numeric" autocomplete="new-password" placeholder="${S.myLogin?'keep current':''}"></div></div>
+  <label for="sl3">Recovery email (for Forgot PIN)</label><input id="sl3" type="email" autocomplete="email" value="${esc(S.myEmail&&!S.myEmail.endsWith(ID_DOMAIN)?S.myEmail:'')}" placeholder="you@gmail.com">
+  ${S.myEmail&&S.myEmail.endsWith(ID_DOMAIN)?'<p class="mut" style="color:var(--off)">No recovery email yet — add one so you can reset a forgotten PIN yourself.</p>':''}
+  <button class="btn pri" style="margin-top:10px" data-a="setlogin">Save</button></div>`:''}
   <div class="card"><h3>Your base location</h3><p class="mut">New patients start with this place. Patients added before location existed use it too.</p>
   <div class="grid2"><div><label for="bcity">City / village</label><input id="bcity" list="dl_bcity" value="${esc(BASE().city)}"></div><div><label for="bstate">State</label><input id="bstate" list="dl_bstate" value="${esc(BASE().state)}"></div></div>
   <label for="bcountry">Country</label><input id="bcountry" value="${esc(BASE().country)}"><datalist id="dl_bcity">${usedVals('city').map(c=>`<option value="${esc(c)}">`).join('')}</datalist><datalist id="dl_bstate">${STATES.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
@@ -427,12 +434,15 @@ async function snapsSheet(){openSheet('<h2>Daily copies</h2><p class="mut">Loadi
   openSheet(`<div class="row"><h2>Daily copies</h2><button class="btn sm" data-a="close">Close</button></div><p class="mut">Restoring adds back patients and entries from that day. Anything newer stays.</p>${error?'<p class="mut">'+esc(error.message)+'</p>':(data||[]).length?(data||[]).map(b=>`<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0"><div class="sp">${esc(new Date(b.created_at).toLocaleString('en-IN'))}<div class="mut">${b.patients} patients</div></div><button class="btn sm" data-a="snaprestore" data-sid="${b.id}">Restore</button></div>`).join(''):'<p class="mut">The first copy is made tonight.</p>'}`)}
 async function restoreSnap(sid){const {data,error}=await S.sb.from('dv_backups').select('data').eq('id',sid).single();if(error){toast(error.message);return}
   const ps=Object.values(data.data.patients||{});ask(`Restore ${ps.length} patients from this copy? Patients deleted since then come back; newer patients are kept.`,async()=>{for(const p of ps){const cur=S.patients[p.id];if(!cur||cur.deleted||!(cur.updated>p.updated))await savePatient(p)}toast('Restored')},'Restore')}
-async function setLogin(){const id=$('#sl1').value.trim(),pin=$('#sl2').value.trim();
-  if(!/^\d{3,10}$/.test(id)){toast('User ID must be 3–10 numbers');return}if(!/^\d{4,6}$/.test(pin)){toast('PIN must be 4–6 numbers');return}
-  const owner=await emailFor(id);const mine=(await S.sb.auth.getUser()).data.user;if(owner&&owner!==mine.email){toast('That User ID is taken');return}
-  const {error:e1}=await S.sb.auth.updateUser({password:PADPW(pin)});if(e1){toast(e1.message);return}
-  const {error:e2}=await S.sb.from('dv_logins').upsert({user_id:mine.id,login_id:id,app_user:S.me});if(e2){toast(e2.message);return}
-  S.myLogin={login_id:id,app_user:S.me};toast('Saved. Next time sign in with ID '+id+' and your PIN');render()}
+async function setLogin(){const id=$('#sl1').value.trim(),pin=$('#sl2').value.trim(),em=$('#sl3').value.trim().toLowerCase();
+  if(!/^\d{3,10}$/.test(id)){toast('User ID must be 3–10 numbers');return}
+  if(pin&&!/^\d{4,6}$/.test(pin)){toast('PIN must be 4–6 numbers');return}if(!S.myLogin&&!pin){toast('Choose a PIN');return}
+  const mine=(await S.sb.auth.getUser()).data.user;const owner=await emailFor(id);if(owner&&owner!==mine.email){toast('That User ID is taken');return}
+  const done=[];
+  if(em&&em!==mine.email){const {error}=await S.sb.rpc('dv_set_my_email',{new_email:em});if(error){toast(error.message);return}S.myEmail=em;done.push('recovery email')}
+  if(pin){const {error}=await S.sb.auth.updateUser({password:PADPW(pin)});if(error){toast(error.message);return}done.push('PIN')}
+  if(!S.myLogin||S.myLogin.login_id!==id){const {error}=await S.sb.from('dv_logins').upsert({user_id:mine.id,login_id:id,app_user:S.myLogin?.app_user||S.me});if(error){toast(error.message);return}done.push('User ID')}
+  S.myLogin={login_id:id,app_user:S.myLogin?.app_user||S.me};toast(done.length?'Saved '+done.join(', ')+'. Sign in with ID '+id:'Nothing changed');render()}
 function nextRcpt(){let m=0;for(const p of Object.values(S.patients))for(const x of p.pays||[])m=Math.max(m,+x.no||0);return m+1}
 function rcptText(p,x,o){const before=(p.pays||[]).filter(y=>y.d<x.d||(y.d===x.d&&y.id<x.id)).reduce((a,y)=>a+(+y.amt||0),0);
   const vsUp=visitsOf(p).filter(v=>v.st==='v'&&v.d<=x.d);const billedUp=vsUp.reduce((a,v)=>a+(+v.fee||+p.fee||0),0);const bal=billedUp-before-(+x.amt||0);

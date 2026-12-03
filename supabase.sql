@@ -100,3 +100,18 @@ begin
 end $$;
 drop trigger if exists dv_auto_confirm on auth.users;
 create trigger dv_auto_confirm before insert on auth.users for each row execute function public.dv_auto_confirm();
+
+-- Let a signed-in DV member change their own recovery email (no confirmation step)
+create or replace function public.dv_set_my_email(new_email text)
+returns text language plpgsql security definer set search_path = public, auth as $$
+declare e text := lower(trim(new_email));
+begin
+  if auth.uid() is null or not public.dv_is_member() then raise exception 'Not allowed'; end if;
+  if e !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'That email does not look right'; end if;
+  if exists (select 1 from auth.users where lower(email) = e and id <> auth.uid()) then raise exception 'That email is already used by another login'; end if;
+  update auth.users set email = e, email_confirmed_at = coalesce(email_confirmed_at, now()), email_change = '', updated_at = now() where id = auth.uid();
+  update auth.identities set identity_data = jsonb_set(identity_data, '{email}', to_jsonb(e)), updated_at = now() where user_id = auth.uid() and provider = 'email';
+  return e;
+end $$;
+revoke execute on function public.dv_set_my_email(text) from public, anon;
+grant execute on function public.dv_set_my_email(text) to authenticated;
