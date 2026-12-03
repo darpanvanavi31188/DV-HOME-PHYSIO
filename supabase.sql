@@ -74,3 +74,29 @@ begin
 end $$;
 revoke execute on function public.dv_take_backup() from anon, authenticated, public;
 select cron.schedule('dv-daily-backup', '0 21 * * *', 'select public.dv_take_backup()');
+
+-- Simple sign-in: numeric User ID + PIN (PIN is stretched in the app to meet the 6-character minimum)
+create table if not exists public.dv_logins (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  login_id text unique not null check (login_id ~ '^[0-9]{3,10}$'),
+  app_user text,
+  created_at timestamptz default now()
+);
+alter table public.dv_logins enable row level security;
+create policy "members read logins" on public.dv_logins for select to authenticated using (public.dv_is_member());
+create policy "own login insert" on public.dv_logins for insert to authenticated with check (user_id = auth.uid() and public.dv_is_member());
+create policy "own login update" on public.dv_logins for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid() and public.dv_is_member());
+create or replace function public.dv_email_for(lid text)
+returns text language sql stable security definer set search_path = public as $$
+  select u.email from public.dv_logins l join auth.users u on u.id = l.user_id where l.login_id = lid;
+$$;
+revoke execute on function public.dv_email_for(text) from public;
+grant execute on function public.dv_email_for(text) to anon, authenticated;
+create or replace function public.dv_auto_confirm()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.email_confirmed_at is null then new.email_confirmed_at := now(); end if;
+  return new;
+end $$;
+drop trigger if exists dv_auto_confirm on auth.users;
+create trigger dv_auto_confirm before insert on auth.users for each row execute function public.dv_auto_confirm();
