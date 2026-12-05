@@ -631,13 +631,13 @@ function repAdd(id){if(S.mode!=='sb'){toast('Report upload works on your website
   openSheet(`<div class="row"><h2>Upload report</h2><button class="btn sm" data-a="close">Close</button></div><p class="mut">${esc(p.name)}</p>
   <label for="rk">Type of report</label><select id="rk">${RTYPES.map(t=>`<option>${t}</option>`).join('')}</select>
   <div class="grid2"><div><label for="rd">Report date</label><input id="rd" type="date" value="${today()}"></div><div><label for="rn">Note (optional)</label><input id="rn" placeholder="e.g. Right knee AP/Lat"></div></div>
-  <label for="rf">Files (photos or PDF, up to 20 MB each)</label><input id="rf" type="file" accept="image/*,application/pdf" multiple style="padding:10px">
+  <label for="rf">Files (photos or PDF, up to 50 MB each)</label><input id="rf" type="file" accept="image/*,application/pdf" multiple style="padding:10px">
   <div class="row" style="margin-top:8px"><label class="btn" style="display:inline-flex;align-items:center;margin:0;color:var(--ink)">📷 Take photo<input id="rcam" type="file" accept="image/*" capture="environment" hidden></label><span class="mut" id="rsel"></span></div>
   <button class="btn pri" style="width:100%;margin-top:12px" id="rgo">Upload</button><p class="mut" id="rprog"></p>`);
   let picked=[];const show=()=>{$('#rsel').textContent=picked.length?picked.length+' file(s) selected':''};
   $('#rf').onchange=e=>{picked=[...picked,...e.target.files];show()};$('#rcam').onchange=e=>{picked=[...picked,...e.target.files];show()};
   $('#rgo').onclick=async()=>{if(!picked.length){toast('Choose a photo or PDF first');return}const btn=$('#rgo');btn.disabled=true;const added=[];
-    for(let i=0;i<picked.length;i++){$('#rprog').textContent=`Uploading ${i+1} of ${picked.length}…`;let f=await shrinkImage(picked[i]);if(f.size>20971520){toast(f.name+' is over 20 MB');continue}
+    for(let i=0;i<picked.length;i++){$('#rprog').textContent=`Uploading ${i+1} of ${picked.length}…`;let f=await shrinkImage(picked[i]);if(f.size>52428800){toast(f.name+' is over 50 MB — compress or split it first');continue}
       const ext=(f.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'');const path=`${p.id}/${Date.now()}-${uid()}.${ext}`;
       const {error}=await S.sb.storage.from('dv-reports').upload(path,f,{contentType:f.type||'application/octet-stream',upsert:false});
       if(error){toast('Upload failed: '+error.message);continue}added.push({id:uid(),path,name:f.name,type:f.type,size:f.size,kind:$('#rk').value,note:$('#rn').value.trim(),d:$('#rd').value||today(),by:S.me,ts:Date.now()})}

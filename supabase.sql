@@ -118,7 +118,7 @@ grant execute on function public.dv_set_my_email(text) to authenticated;
 
 -- Patient reports (private storage, DV members only)
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('dv-reports','dv-reports',false,20971520,array['image/jpeg','image/png','image/webp','image/heic','image/heif','application/pdf'])
+values ('dv-reports','dv-reports',false,52428800,array['image/jpeg','image/png','image/webp','image/heic','image/heif','application/pdf'])
 on conflict (id) do nothing;
 create policy "dv members read reports" on storage.objects for select to authenticated using (bucket_id = 'dv-reports' and public.dv_is_member());
 create policy "dv members upload reports" on storage.objects for insert to authenticated with check (bucket_id = 'dv-reports' and public.dv_is_member());
