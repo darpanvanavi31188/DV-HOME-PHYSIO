@@ -36,9 +36,10 @@ button{cursor:pointer}
 .dayrow .dlabel{flex:1;position:relative;font-weight:600;font-size:15px;color:#fff;margin:0;display:flex;align-items:center;gap:8px}.dayrow .dlabel input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
 .prog{height:8px;border-radius:99px;background:rgba(255,255,255,.15);margin:14px 0 6px;overflow:hidden}.prog b{display:block;height:100%;background:#f26b1d;border-radius:99px;transition:width .4s}
 .hstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}.hstats div{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:9px 10px}.hstats b{display:block;font:800 clamp(18px,5vw,22px) Manrope,sans-serif;white-space:nowrap}.hstats span{font-size:11.5px;opacity:.75}
-.qa{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 8px;margin-top:-46px;position:relative;box-shadow:0 12px 30px rgba(15,29,48,.12)}
-.qa button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ink);min-height:64px;border-radius:10px}.qa button:hover{background:var(--sky)}
-.qa .ic{width:38px;height:38px;border-radius:11px;background:var(--sky);color:var(--pri);display:grid;place-items:center}.qa .ic svg{width:20px;height:20px}
+.qa{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 6px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 8px 8px;margin-top:-46px;position:relative;box-shadow:0 12px 30px rgba(15,29,48,.12)}
+.qa button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12px;font-weight:600;line-height:1.2;color:var(--ink);min-height:78px;padding:6px 2px;border-radius:12px;text-align:center;transition:transform .15s,background .15s}.qa button:hover{background:var(--sky)}.qa button:active{transform:scale(.94)}
+.qa .ic{width:46px;height:46px;border-radius:14px;color:light-dark(var(--t),color-mix(in srgb,var(--t) 40%,#fff));background:color-mix(in srgb,var(--t) 13%,var(--card));display:grid;place-items:center;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--t) 18%,transparent)}.qa .ic svg{width:22px;height:22px}
+@media(min-width:620px){.qa{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .tsearch{position:relative;display:flex;align-items:center}.tsearch svg{position:absolute;left:14px;width:20px;height:20px;color:var(--mut);pointer-events:none}.tsearch input{min-height:54px;padding-left:44px;padding-right:44px;border-radius:14px;font-size:16px;box-shadow:0 2px 10px rgba(15,29,48,.05)}.tsearch .clr{position:absolute;right:6px;width:40px;height:40px;border:0;background:none;color:var(--mut);font-size:16px;border-radius:10px}
 .tempty{text-align:center;color:var(--mut);font-size:14px;padding:22px 12px 10px}.tempty p{margin:0}
 .sechead{display:flex;align-items:center;gap:8px;margin:18px 0 4px}.sechead h2{font-size:18px;flex:1}
@@ -311,8 +312,8 @@ const initials=n=>String(n||'?').replace(/^Dr\.?\s*/i,'').split(/\s+/).filter(Bo
 const AVC=['#13315c','#2a6f97','#7a4fa3','#b4411a','#127a4a','#8a6d1e','#a3335a','#3f5b7a'];
 const avColor=k=>{let h=0;for(const c of String(k))h=(h*31+c.charCodeAt(0))|0;return AVC[Math.abs(h)%AVC.length]};
 const greet=()=>{const h=new Date().getHours();return h<12?'Good morning':h<17?'Good afternoon':'Good evening'};
-const ICQ={add:'<path d="M12 5v14M5 12h14"/>',find:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',wa:'<path d="M4 20l1.3-3.9A8 8 0 1 1 8 19.5z"/><path d="M9 9.5c.5 2 2.5 4 4.5 4.5"/>',rep:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'};
-const icq=k=>`<span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICQ[k]}</svg></span>`;
+const ICQ={pay:'<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M16 15h2"/>',past:'<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M8 3v4M16 3v4M3 10h18M12 13v5M9.5 15.5h5"/>',msg:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4"/>',due:'<path d="M6 8a6 6 0 1 1 12 0c0 6 2.5 8 2.5 8h-17S6 14 6 8z"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/>',locum:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M17 8h5m-2-2 2 2-2 2"/>',xls:'<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M4 9h16M4 15h16M10 3v18"/>',bak:'<path d="M7 18a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.6 1.5A3.8 3.8 0 0 1 17.5 18"/><path d="M12 11v8m-3-3 3 3 3-3"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M8 3v4M16 3v4M3 10h18"/><circle cx="12" cy="15" r="1.6"/>',add:'<path d="M12 5v14M5 12h14"/>',find:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',wa:'<path d="M4 20l1.3-3.9A8 8 0 1 1 8 19.5z"/><path d="M9 9.5c.5 2 2.5 4 4.5 4.5"/>',rep:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'};
+const icq=(k,c)=>`<span class="ic" style="--t:${c||'#13315c'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICQ[k]}</svg></span>`;
 const ALL=()=>Object.values(S.patients).filter(p=>!p.deleted);
 const BIN=()=>Object.values(S.patients).filter(p=>p.deleted).sort((a,b)=>b.deleted-a.deleted);
 /* ---------- 5. change history ---------- */
@@ -368,7 +369,9 @@ function vToday(){
     <div class="dayrow"><button class="dbtn" data-a="day" data-n="-1" aria-label="Previous day">‹</button><label class="dlabel">📅 ${esc(fmtDay(d))}<input type="date" id="dPick" value="${d}" aria-label="Pick a date"></label>${d!==today()?'<button class="dbtn" style="width:auto;padding:0 10px;font-size:13px" data-a="gotoday">Today</button>':''}<button class="dbtn" data-a="day" data-n="1" aria-label="Next day">›</button></div>
     <div class="prog" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><b style="width:${pct}%"></b></div><div style="font-size:13px;opacity:.8">${done} of ${list.length} patients done</div>
     <div class="hstats"><div><b>${list.length-done}</b><span>Left</span></div><div><b>${vis}</b><span>Visited</span></div><div><b>${done-vis}</b><span>OFF</span></div><div><b>${rs(coll)}</b><span>Collected</span></div></div></section>
-  <div class="qa"><button data-a="newp">${icq('add')}Add patient</button><button data-a="findp">${icq('find')}Find</button><button data-a="daysum">${icq('wa')}Day summary</button><button data-a="tab" data-t="reports">${icq('rep')}Reports</button></div>
+  <div class="qa">${[['newp','add','Add patient','#13315c'],['findp','find','Find patient','#2a6f97'],['qpay','pay','Payment','#127a4a'],['qpast','past','Past visit','#7a4fa3'],
+    ['daysum','wa','Day summary','#1f8f5f'],['qsum','msg','Visit summary','#0e7c86'],['qdue','due','Pending fees','#c2410c'],['qlocum','locum','Locum cover','#8a5a12'],
+    ['qrep','rep','Reports','#3f5b7a'],['xlsx','xls','Excel','#15803d'],['dlbackup','bak','Backup','#2b4fa3'],['qcal','cal','Go to date','#a3335a']].map(([a,i,l,c])=>`<button data-a="${a}">${icq(i,c)}<span>${l}</span></button>`).join('')}</div>
   ${backupBanner()}${coverBanner(d)}
   <div class="sechead"><h2>Mark a visit</h2></div>
   <div class="tsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="tq" type="text" inputmode="search" enterkeyhint="search" placeholder="Search patient name, area or phone" value="${esc(S.tq||'')}" autocomplete="off" aria-label="Search patient">${S.tq?'<button class="clr" data-a="tqclear" aria-label="Clear search">✕</button>':''}</div>
@@ -551,6 +554,10 @@ async function setLogin(){const id=$('#sl1').value.trim(),pin=$('#sl2').value.tr
   if(pin){const {error}=await S.sb.auth.updateUser({password:PADPW(pin)});if(error){toast(error.message);return}done.push('PIN')}
   if(!S.myLogin||S.myLogin.login_id!==id){const {error}=await S.sb.from('dv_logins').upsert({user_id:mine.id,login_id:id,app_user:S.myLogin?.app_user||S.me});if(error){toast(error.message);return}done.push('User ID')}
   S.myLogin={login_id:id,app_user:S.myLogin?.app_user||S.me};toast(done.length?'Saved '+done.join(', ')+'. Sign in with ID '+id:'Nothing changed');render()}
+function pickPatient(title,cb){pickPatient.cb=cb;const draw=q=>{q=(q||'').toLowerCase().trim();const ph=q.replace(/\D/g,'');const ps=q?ALL().filter(p=>[p.name,p.area,locOf(p).city].join(' ').toLowerCase().includes(q)||(ph.length>=3&&String(p.phone||'').replace(/\D/g,'').includes(ph))).slice(0,15):[];
+    $('#pkl').innerHTML=q?(ps.length?ps.map(p=>`<button class="who-btn" data-a="pickp" data-id="${esc(p.id)}"><span class="pav" style="background:${avColor(p.id)};width:36px;height:36px;font-size:13px">${esc(initials(p.name))}</span><span>${esc(p.name)}<br><span class="mut" style="font-weight:400;font-size:13px">${esc(placeTxt(p))} · ${esc(p.status)}</span></span></button>`).join(''):'<p class="mut">No match.</p>'):'<p class="mut">Type a name, area or phone.</p>'};
+  openSheet(`<div class="row"><h2>${esc(title)}</h2><button class="btn sm" data-a="close">Close</button></div><div class="tsearch" style="margin-top:8px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="pkq" type="text" inputmode="search" placeholder="Search patient" autocomplete="off"></div><div id="pkl" style="margin-top:6px"></div>`);
+  const i=$('#pkq');i.oninput=()=>draw(i.value);draw('');setTimeout(()=>i.focus(),60)}
 function nextRcpt(){let m=0;for(const p of Object.values(S.patients))for(const x of p.pays||[])m=Math.max(m,+x.no||0);return m+1}
 function rcptText(p,x,o){const before=(p.pays||[]).filter(y=>y.d<x.d||(y.d===x.d&&y.id<x.id)).reduce((a,y)=>a+(+y.amt||0),0);
   const vsUp=visitsOf(p).filter(v=>v.st==='v'&&v.d<=x.d);const billedUp=vsUp.reduce((a,v)=>a+(+v.fee||+p.fee||0),0);const bal=billedUp-before-(+x.amt||0);
@@ -643,6 +650,14 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
   case 'usepin':S.lock=false;S.authMsg='';render();break;
   case 'bioon':bioEnable();break;
   case 'biooff':lsSet('dv_bio',null);toast('Fingerprint sign-in turned off on this phone');render();break;
+  case 'qpay':pickPatient('Payment from…',p=>{const b=document.createElement('button');b.dataset.a='payp';b.dataset.id=p.id;document.body.appendChild(b);b.click();b.remove()});break;
+  case 'qpast':pickPatient('Log a visit for…',p=>{const b=document.createElement('button');b.dataset.a='addv';b.dataset.id=p.id;document.body.appendChild(b);b.click();b.remove()});break;
+  case 'qsum':pickPatient('Visit summary for…',p=>shareSheet(p.id));break;
+  case 'qdue':openSheet(`<div class="row"><h2>Pending fees</h2><button class="btn sm" data-a="close">Close</button></div>`+duesCard().replace('<h3 style="margin-bottom:6px">Pending fees</h3>',''));break;
+  case 'qlocum':{if(!LOC().length){const b=document.createElement('button');b.dataset.a='editl';document.body.appendChild(b);b.click();b.remove();toast('Add a locum first, then set away dates')}else{const b=document.createElement('button');b.dataset.a='addcover';document.body.appendChild(b);b.click();b.remove()}break}
+  case 'qrep':S.tab='reports';lsSet('dv_tab','reports');render();scrollTo(0,0);break;
+  case 'qcal':{const i=$('#dPick');if(i){try{i.showPicker()}catch(_){i.focus();i.click()}}break}
+  case 'pickp':{const cb=pickPatient.cb;closeSheet();const p=S.patients[el.dataset.id];if(cb&&p)setTimeout(()=>cb(p),30);break}
   case 'tqclear':S.tq='';render();$('#tq')?.focus();break;
   case 'gotoday':S.date=today();render();break;
   case 'findp':{const i=$('#tq');if(i){i.focus();i.scrollIntoView({behavior:'smooth',block:'center'})}break}
