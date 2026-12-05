@@ -88,6 +88,10 @@ nav.tabs button.on{color:var(--pri)}
 .login .logo{font-size:40px;padding:8px 18px;display:inline-block;margin-bottom:14px}
 .login .btn{width:100%;margin-top:10px;min-height:56px;font-size:17px}
 /* front page */
+.pinwrap{position:relative}.pinwrap input{padding-right:52px}.eye{position:absolute;right:4px;top:4px;bottom:4px;width:44px;border:0;background:none;border-radius:8px;color:var(--mut);display:grid;place-items:center}.eye svg{width:22px;height:22px}
+.chk{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--ink);margin:12px 0 2px;cursor:pointer}.chk input{width:20px;min-height:20px;flex:none;margin:0}
+.opts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:10px}.opts .btn{margin-top:0;min-height:48px;font-size:14px;display:flex;align-items:center;justify-content:center;gap:8px}.opts svg{width:20px;height:20px;flex:none}
+.bio{display:grid;place-items:center;gap:6px;text-align:center;padding:8px 0}.bio .ring{width:92px;height:92px;border-radius:50%;background:var(--sky);color:var(--pri);display:grid;place-items:center}.bio .ring svg{width:52px;height:52px}
 .auth{min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);background:var(--bg)}
 .auth-hero{position:relative;overflow:hidden;background:#13315c;color:#fff;padding:28px max(6vw,22px) 76px;display:flex;flex-direction:column;gap:18px}
 .auth-hero svg.route{position:absolute;inset:0;width:100%;height:100%;opacity:.32;pointer-events:none}
@@ -166,27 +170,52 @@ async function startSupabase(C){S.mode='auth';render();
   try{await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js')}catch(e){toast('Could not load Supabase — working offline');useLocal();return}
   S.sb=window.supabase.createClient(C.url,C.key);
   const {data:{session}}=await S.sb.auth.getSession();
-  S.sb.auth.onAuthStateChange((ev,ses)=>{if(ev==='SIGNED_OUT'){S.mode='auth';S.patients={};render()}if(ev==='PASSWORD_RECOVERY'){S.mode='auth';S.recover=true;render()}});
+  S.sb.auth.onAuthStateChange((ev,ses)=>{if(ev==='SIGNED_OUT'){S.hasSession=false;S.lock=false;S.mode='auth';S.patients={};render()}if(ev==='PASSWORD_RECOVERY'){S.mode='auth';S.recover=true;render()}});
+  S.hasSession=!!session;let unl=false;try{unl=sessionStorage.getItem('dv_unlocked')==='1'}catch(e){}
+  if(session&&bioReady()&&!unl&&!S.recover&&!/type=recovery/.test(location.hash)){S.lock=true;render();return}
   if(session&&!S.recover&&!/type=recovery/.test(location.hash))sbLoad();else{if(/type=recovery/.test(location.hash))S.recover=true;render()}}
 async function sbLoad(){S.mode='sb';
   const [c,p]=await Promise.all([S.sb.from('dv_config').select('data').eq('id','main').maybeSingle(),S.sb.from('dv_patients').select('id,data')]);
   if(p.error){S.mode='auth';S.authMsg=p.error.message.includes('permission')||p.error.code==='42501'?'This account does not have access to DV.':p.error.message;render();return}
   if(c.data)S.settings={...S.settings,...c.data.data};
-  try{const u=(await S.sb.auth.getUser()).data.user;S.uid=u?.id;S.myEmail=u?.email||'';const {data:lg}=await S.sb.from('dv_logins').select('login_id,app_user').eq('user_id',S.uid).maybeSingle();S.myLogin=lg||null;if(lg?.app_user&&S.settings.users.find(x=>x.id===lg.app_user)){S.me=lg.app_user;lsSet('dv_me',S.me)}}catch(e){}
+  try{const u=(await S.sb.auth.getUser()).data.user;S.uid=u?.id;S.myEmail=u?.email||'';const {data:lg}=await S.sb.from('dv_logins').select('login_id,app_user').eq('user_id',S.uid).maybeSingle();S.myLogin=lg||null;if(lg?.app_user&&S.settings.users.find(x=>x.id===lg.app_user)){S.me=lg.app_user;lsSet('dv_me',S.me);lsSet('dv_lastname',uname(S.me))}}catch(e){}
   const m={};(p.data||[]).forEach(r=>m[r.id]=r.data);S.patients=m;render();
   if(!S.chan)S.chan=S.sb.channel('dv').on('postgres_changes',{event:'*',schema:'public',table:'dv_patients'},x=>{if(x.eventType==='DELETE')delete S.patients[x.old.id];else S.patients[x.new.id]=x.new.data;render()})
     .on('postgres_changes',{event:'*',schema:'public',table:'dv_config'},x=>{if(x.new&&x.new.data){S.settings={...S.settings,...x.new.data};render()}}).subscribe()}
-function vAuth(){if(S.recover)return `<form id="newpf"><h2>Set a new PIN</h2><p class="sub">Choose a 4–6 digit PIN you will remember.</p>${S.authMsg?`<p class="msg ${/sent|created|saved/i.test(S.authMsg)?'ok':''}" role="status">${esc(S.authMsg)}</p>`:''}<label for="np1">New PIN (4–6 digits)</label><input id="np1" type="password" inputmode="numeric" autocomplete="new-password" required pattern="[0-9]{4,6}"><label for="np2">PIN again</label><input id="np2" type="password" inputmode="numeric" autocomplete="new-password" required pattern="[0-9]{4,6}"><button class="btn pri">Save PIN</button></form>`;
+function vAuth(){if(S.lock)return vLock();if(S.recover)return `<form id="newpf"><h2>Set a new PIN</h2><p class="sub">Choose a 4–6 digit PIN you will remember.</p>${S.authMsg?`<p class="msg ${/sent|created|saved/i.test(S.authMsg)?'ok':''}" role="status">${esc(S.authMsg)}</p>`:''}<label for="np1">New PIN (4–6 digits)</label><div class="pinwrap"><input id="np1" type="password" inputmode="numeric" autocomplete="new-password" required pattern="[0-9]{4,6}"><button type="button" class="eye" data-a="eye" data-for="np1" aria-label="Show PIN"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div><label for="np2">PIN again</label><input id="np2" type="password" inputmode="numeric" autocomplete="new-password" required pattern="[0-9]{4,6}"><button class="btn pri">Save PIN</button></form>`;
   if(S.newId)return `<form id="newidf"><h2>Create your login</h2><p class="sub">Pick a number as your User ID and a 4–6 digit PIN.</p>${S.authMsg?`<p class="msg ${/sent|created|saved/i.test(S.authMsg)?'ok':''}" role="status">${esc(S.authMsg)}</p>`:''}
   <label for="ni">User ID (numbers, e.g. 1234)</label><input id="ni" inputmode="numeric" autocomplete="username" required pattern="[0-9]{3,10}">
-  <label for="np">PIN (4–6 digits)</label><input id="np" type="password" inputmode="numeric" autocomplete="new-password" required pattern="[0-9]{4,6}">
+  <label for="np">PIN (4–6 digits)</label><div class="pinwrap"><input id="np" type="password" inputmode="numeric" autocomplete="new-password" required pattern="[0-9]{4,6}"><button type="button" class="eye" data-a="eye" data-for="np" aria-label="Show PIN"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
   <label for="np9">PIN again</label><input id="np9" type="password" inputmode="numeric" autocomplete="new-password" required pattern="[0-9]{4,6}">
   <label for="nem">Email for forgotten PIN (recommended)</label><input id="nem" type="email" autocomplete="email" placeholder="you@gmail.com">
   <button class="btn pri">Create login</button><button type="button" class="btn ghost" data-a="backsignin">Back to sign in</button></form>`;
   return `<form id="authf"><h2>Welcome back</h2><p class="sub">Sign in with your User ID and PIN.</p>${S.authMsg?`<p class="msg ${/sent|created|saved/i.test(S.authMsg)?'ok':''}" role="status">${esc(S.authMsg)}</p>`:''}
-  <label for="ae">User ID</label><input id="ae" inputmode="numeric" autocomplete="username" required placeholder="e.g. 1234">
-  <label for="ap">PIN</label><input id="ap" type="password" inputmode="numeric" autocomplete="current-password" required placeholder="••••">
-  <button class="btn pri">Sign in</button><button type="button" class="btn ghost" data-a="forgot">Forgot PIN?</button><div class="alt"><button type="button" class="btn" data-a="signup">New team member? Create login</button><p class="mut" style="font-size:12px;margin:8px 0 0">You can also type your email and password above.</p></div></form>`}
+  <label for="ae">User ID</label><input id="ae" inputmode="numeric" autocomplete="username" required placeholder="e.g. 1234" value="${esc(lsGet('dv_lastid',''))}">
+  <label for="ap">PIN</label><div class="pinwrap"><input id="ap" type="password" inputmode="numeric" autocomplete="current-password" required placeholder="••••"><button type="button" class="eye" data-a="eye" data-for="ap" aria-label="Show PIN"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+  <label class="chk"><input type="checkbox" id="remid" ${lsGet('dv_remid',true)?'checked':''}> Remember my User ID on this phone</label>
+  <button class="btn pri">Sign in</button>
+  <div class="opts">${bioReady()&&S.hasSession?`<button type="button" class="btn" data-a="biounlock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 11v3a8 8 0 0 1-1 4"/><path d="M8.5 7.5A5 5 0 0 1 17 11v2a12 12 0 0 1-.6 3.8"/><path d="M5.6 9A8 8 0 0 1 20 11v1"/><path d="M7 11a5 5 0 0 1 .2-1.4"/><path d="M7 14a14 14 0 0 1-.8 3"/><path d="M10 21a12 12 0 0 0 1.6-3.4"/><path d="M14 21.5a17 17 0 0 0 .9-3"/></svg> Fingerprint</button>`:`<button type="button" class="btn ghost" data-a="forgot" style="min-height:48px">Forgot PIN?</button>`}${installBtn()}</div>
+  ${bioReady()&&S.hasSession?'<button type="button" class="btn ghost" data-a="forgot">Forgot PIN?</button>':''}<div class="alt"><button type="button" class="btn" data-a="signup">New team member? Create login</button><p class="mut" style="font-size:12px;margin:8px 0 0">You can also type your email and password above.</p></div></form>`}
+const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function installBtn(){return isStandalone()?'':`<button type="button" class="btn" data-a="install"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 8v6m-3-3 3 3 3-3"/></svg> Install app</button>`}
+let deferredInstall=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e});addEventListener('appinstalled',()=>{deferredInstall=null;toast('DV installed on your home screen')});
+async function doInstall(){if(deferredInstall){deferredInstall.prompt();const r=await deferredInstall.userChoice.catch(()=>null);deferredInstall=null;if(r?.outcome==='accepted')toast('Installing DV…');return}
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  openSheet(`<div class="row"><h2>Install DV on your phone</h2><button class="btn sm" data-a="close">Close</button></div>${ios?'<ol><li>Open this page in <b>Safari</b>.</li><li>Tap the <b>Share</b> button.</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>':'<ol><li>Open this page in <b>Chrome</b>.</li><li>Tap <b>⋮</b> (top right).</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>, then <b>Install</b>.</li></ol>'}<p class="mut">The DV icon appears on your home screen and opens full screen like a normal app.</p>`)}
+/* fingerprint / face unlock (this phone only) */
+const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const bioSaved=()=>lsGet('dv_bio',null);
+const bioReady=()=>!!(bioSaved()&&window.PublicKeyCredential);
+async function bioSupported(){try{return !!(window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch(e){return false}}
+async function bioEnable(){if(!await bioSupported()){toast('Fingerprint is not available on this phone/browser');return}
+  try{const uid=crypto.getRandomValues(new Uint8Array(16));const c=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'DV Home Physio',id:location.hostname},user:{id:uid,name:S.myLogin?.login_id||S.myEmail||'dv',displayName:uname(S.me)},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},timeout:60000}});
+    lsSet('dv_bio',{id:b64(c.rawId),uid:S.uid});try{sessionStorage.setItem('dv_unlocked','1')}catch(e){}toast('Fingerprint sign-in is on for this phone');render()}catch(e){toast('Fingerprint setup cancelled')}}
+async function bioCheck(){const b=bioSaved();if(!b)return false;try{await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:unb64(b.id)}],userVerification:'required',timeout:60000}});return true}catch(e){return false}}
+async function bioUnlock(){const ok=await bioCheck();if(!ok){S.authMsg='Fingerprint not recognised. Use your PIN instead.';render();return}
+  const {data:{session}}=await S.sb.auth.getSession();if(!session){S.authMsg='Please sign in once with your User ID and PIN. Fingerprint works again after that.';S.lock=false;S.hasSession=false;render();return}
+  try{sessionStorage.setItem('dv_unlocked','1')}catch(e){}S.lock=false;S.authMsg='';sbLoad()}
+function vLock(){return `<div class="bio"><h2>Welcome back</h2><p class="sub">${esc(lsGet('dv_lastname','')||'Unlock DV with your fingerprint')}</p><button type="button" class="ring" data-a="biounlock" aria-label="Unlock with fingerprint" style="border:0;cursor:pointer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 11v3a8 8 0 0 1-1 4"/><path d="M8.5 7.5A5 5 0 0 1 17 11v2a12 12 0 0 1-.6 3.8"/><path d="M5.6 9A8 8 0 0 1 20 11v1"/><path d="M7 11a5 5 0 0 1 .2-1.4"/><path d="M7 14a14 14 0 0 1-.8 3"/><path d="M10 21a12 12 0 0 0 1.6-3.4"/><path d="M14 21.5a17 17 0 0 0 .9-3"/></svg></button>${S.authMsg?`<p class="msg" role="status">${esc(S.authMsg)}</p>`:''}<button type="button" class="btn pri" data-a="biounlock">Unlock with fingerprint</button><button type="button" class="btn ghost" data-a="usepin">Use User ID & PIN instead</button></div>`}
 function authShell(inner){return `<div class="auth"><section class="auth-hero">
   <svg class="route" viewBox="0 0 600 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
    <defs><radialGradient id="glow" cx="78%" cy="18%" r="60%"><stop offset="0" stop-color="#2d5a99" stop-opacity=".9"/><stop offset="1" stop-color="#13315c" stop-opacity="0"/></radialGradient>
@@ -198,8 +227,7 @@ function authShell(inner){return `<div class="auth"><section class="auth-hero">
    <circle cx="315" cy="226" r="5" fill="#f26b1d"/><circle cx="315" cy="226" r="12" fill="#f26b1d" fill-opacity=".18"/>
   </svg>
   <div class="brand"><div class="mark">DV</div><div><b>DV Home Physiotherapy</b><span>Patient &amp; visit register</span></div></div>
-  <div class="hero-copy"><h1>Every home visit, in one place.</h1><p>Sessions, start–exit times, payments, locum cover and reports for your practice.</p>
-   <div class="feats"><span>Daily visits</span><span>Payments &amp; receipts</span><span>WhatsApp summaries</span><span>Private &amp; synced</span></div></div>
+  <div class="hero-copy"><h1>Every home visit, in one place.</h1></div>
  </section><main class="auth-main"><div class="auth-card">${inner}<p class="auth-foot">Private practice register · access for DV team only</p></div></main></div>`}
 const PADPW=k=>/^\d{4,6}$/.test(k)?'dv#'+k+'#'+[...k].reverse().join('')+'!':k;
 const ID_DOMAIN='@dv-home-physio.app';
@@ -231,6 +259,7 @@ async function doAuth(signup){if(signup){S.newId=true;S.authMsg='';render();retu
   if(r.error){S.authMsg=/invalid login/i.test(r.error.message)?'Wrong User ID or PIN.':r.error.message;render();return}
   if(signup&&r.data.user&&Array.isArray(r.data.user.identities)&&r.data.user.identities.length===0){S.authMsg='This email already has an account. Tap Sign in.';render();return}
   if(signup&&!r.data.session){S.authMsg='Account created. Open the confirmation email (or ask Claude to confirm it), then tap Sign in.';render();return}
+  try{const rem=$('#remid')?.checked;lsSet('dv_remid',!!rem);lsSet('dv_lastid',rem&&!who.includes('@')?who:'');sessionStorage.setItem('dv_unlocked','1')}catch(e){}
   S.authMsg='';sbLoad()}
 (async()=>{let db=null;try{db=await window.claude?.use?.('db')}catch(e){}
   if(!db){const C=window.DV_SUPABASE;if(C&&C.url&&C.key){startSupabase(C);return}useLocal();return}
@@ -376,7 +405,10 @@ function vSettings(){const st=S.settings;
   <div class="grid2"><div><label for="sl1">User ID (numbers)</label><input id="sl1" inputmode="numeric" autocomplete="username" value="${esc(S.myLogin?.login_id||'')}"></div><div><label for="sl2">New PIN (4–6 digits)</label><input id="sl2" type="password" inputmode="numeric" autocomplete="new-password" placeholder="${S.myLogin?'keep current':''}"></div></div>
   <label for="sl3">Recovery email (for Forgot PIN)</label><input id="sl3" type="email" autocomplete="email" value="${esc(S.myEmail&&!S.myEmail.endsWith(ID_DOMAIN)?S.myEmail:'')}" placeholder="you@gmail.com">
   ${S.myEmail&&S.myEmail.endsWith(ID_DOMAIN)?'<p class="mut" style="color:var(--off)">No recovery email yet — add one so you can reset a forgotten PIN yourself.</p>':''}
-  <button class="btn pri" style="margin-top:10px" data-a="setlogin">Save</button></div>`:''}
+  <button class="btn pri" style="margin-top:10px" data-a="setlogin">Save</button>
+  <h3 style="margin-top:16px">Fingerprint sign-in</h3><p class="mut">${bioReady()?'On for this phone. Opening DV asks for your fingerprint or face instead of the PIN.':'Unlock DV with your phone’s fingerprint or face lock instead of typing the PIN. Set it up on each phone.'}</p>
+  ${bioReady()?'<button class="btn" data-a="biooff">Turn off on this phone</button>':'<button class="btn pri" data-a="bioon">Turn on fingerprint sign-in</button>'}
+  ${isStandalone()?'':'<h3 style="margin-top:16px">Install app</h3><p class="mut">Put DV on your home screen so it opens like a normal app.</p><button class="btn" data-a="install">Install app</button>'}</div>`:''}
   <div class="card"><h3>Your base location</h3><p class="mut">New patients start with this place. Patients added before location existed use it too.</p>
   <div class="grid2"><div><label for="bcity">City / village</label><input id="bcity" list="dl_bcity" value="${esc(BASE().city)}"></div><div><label for="bstate">State</label><input id="bstate" list="dl_bstate" value="${esc(BASE().state)}"></div></div>
   <label for="bcountry">Country</label><input id="bcountry" value="${esc(BASE().country)}"><datalist id="dl_bcity">${usedVals('city').map(c=>`<option value="${esc(c)}">`).join('')}</datalist><datalist id="dl_bstate">${STATES.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
@@ -571,6 +603,12 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
   case 'logout':S.me=null;lsSet('dv_me',null);render();break;
   case 'signup':doAuth(true);break;
   case 'forgot':doForgot();break;
+  case 'eye':{const i=$('#'+el.dataset.for);if(i){i.type=i.type==='password'?'text':'password';el.setAttribute('aria-label',i.type==='password'?'Show PIN':'Hide PIN')}break}
+  case 'install':doInstall();break;
+  case 'biounlock':if(S.lock)bioUnlock();else{S.lock=true;S.authMsg='';bioUnlock()}break;
+  case 'usepin':S.lock=false;S.authMsg='';render();break;
+  case 'bioon':bioEnable();break;
+  case 'biooff':lsSet('dv_bio',null);toast('Fingerprint sign-in turned off on this phone');render();break;
   case 'backsignin':S.newId=false;S.authMsg='';render();break;
   case 'setlogin':setLogin();break;
   case 'cityf':S.city=el.dataset.v||'';render();break;
