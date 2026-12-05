@@ -24,9 +24,29 @@ h1,h2,h3{font-family:Manrope,Inter,sans-serif;margin:0;line-height:1.1}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.top{position:sticky;top:0;z-index:5;background:var(--pri);color:var(--pri-ink);padding:12px max(4vw,14px);display:flex;align-items:center;gap:10px}
+.top{position:sticky;top:0;z-index:5;background:#13315c;color:#fff;padding:10px max(4vw,14px);display:flex;align-items:center;gap:12px;box-shadow:0 1px 0 rgba(255,255,255,.06)}
+.top .mark{width:38px;height:38px;border-radius:10px;background:#f26b1d;display:grid;place-items:center;font:800 15px Manrope,sans-serif;color:#fff;flex:none}
+.top .ttl{font:800 16px/1.15 Manrope,sans-serif}.top .sync{display:flex;align-items:center;gap:6px;font-size:12px;opacity:.78}.top .sync i{width:7px;height:7px;border-radius:50%;background:#4fd391;display:inline-block}.top .sync i.off{background:#ffb44d}
+.top .av{margin-left:auto;width:40px;height:40px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;font:800 14px Manrope,sans-serif;display:grid;place-items:center;flex:none}
+.hero{background:#13315c;color:#fff;margin:-14px calc(50% - 50vw) 0;padding:18px max(4vw,14px,calc(50vw - 366px)) 64px;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;right:-60px;top:-80px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,#2d5a99 0,rgba(45,90,153,0) 70%)}
+.hero>*{position:relative}.hero .hi{font-size:14px;opacity:.75;margin:0}
+.hero h1{font-size:clamp(24px,6vw,32px);margin:2px 0 12px}
+.dayrow{display:flex;align-items:center;gap:8px}.dayrow .dbtn{width:38px;height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:18px}
+.dayrow .dlabel{flex:1;position:relative;font-weight:600;font-size:15px;color:#fff;margin:0;display:flex;align-items:center;gap:8px}.dayrow .dlabel input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.prog{height:8px;border-radius:99px;background:rgba(255,255,255,.15);margin:14px 0 6px;overflow:hidden}.prog b{display:block;height:100%;background:#f26b1d;border-radius:99px;transition:width .4s}
+.hstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}.hstats div{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:9px 10px}.hstats b{display:block;font:800 clamp(18px,5vw,22px) Manrope,sans-serif;white-space:nowrap}.hstats span{font-size:11.5px;opacity:.75}
+.qa{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 8px;margin-top:-46px;position:relative;box-shadow:0 12px 30px rgba(15,29,48,.12)}
+.qa button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ink);min-height:64px;border-radius:10px}.qa button:hover{background:var(--sky)}
+.qa .ic{width:38px;height:38px;border-radius:11px;background:var(--sky);color:var(--pri);display:grid;place-items:center}.qa .ic svg{width:20px;height:20px}
+.sechead{display:flex;align-items:center;gap:8px;margin:18px 0 4px}.sechead h2{font-size:18px;flex:1}
+.pt2{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px 12px;align-items:center;border-left:4px solid transparent}
+.pt2.isv{border-left-color:var(--ok)}.pt2.iso{border-left-color:var(--off)}
+.pav{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font:800 14px Manrope,sans-serif;color:#fff;flex:none}
+.pt2 h3{font-size:16px;margin:0}.pt2 .meta{font-size:13px;color:var(--mut)}.pt2 .extra{grid-column:1/-1}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}.tag{font-size:12px;font-weight:600;border-radius:99px;padding:2px 9px;background:var(--sky);color:var(--pri)}.tag.due{background:var(--offbg);color:var(--off)}.tag.ok{background:var(--okbg);color:var(--ok)}
 .logo{font:800 22px Manrope;letter-spacing:-.5px;background:var(--acc);color:#fff;border-radius:10px;padding:4px 9px}
-.top .who{margin-left:auto;font-size:14px;opacity:.9;background:none;border:1px solid currentColor;border-radius:99px;padding:6px 12px;color:inherit;min-height:36px}
+
 .sync{font-size:12px;opacity:.8}
 main{max-width:760px;margin:0 auto;padding:14px max(4vw,14px)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -50,7 +70,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .pt h3{font-size:17px}
 .pt .meta{font-size:13px;color:var(--mut)}
 .acts{display:flex;gap:6px}
-.tick{width:56px;height:52px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-weight:800;font-family:Manrope}
+.tick{font-size:20px;width:56px;height:52px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-weight:800;font-family:Manrope,Inter,sans-serif}
 .tick.v.on{background:var(--ok);border-color:var(--ok);color:#fff}
 .tick.o.on{background:var(--off);border-color:var(--off);color:#fff}
 .tick.v{color:var(--ok)}.tick.o{color:var(--off)}
@@ -285,6 +305,12 @@ const TPRIV=()=>S.settings.timesPrivate!==false;
 const mins=v=>{if(!v.in||!v.out)return 0;const [a,b]=v.in.split(':').map(Number),[c,d]=v.out.split(':').map(Number);let m=(c*60+d)-(a*60+b);if(m<0)m+=1440;return m};
 const hm=m=>m>=60?Math.floor(m/60)+' h'+(m%60?' '+m%60+' min':''):m+' min';
 const nowHM=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+const initials=n=>String(n||'?').replace(/^Dr\.?\s*/i,'').split(/\s+/).filter(Boolean).map(w=>w[0]).slice(0,2).join('').toUpperCase()||'?';
+const AVC=['#13315c','#2a6f97','#7a4fa3','#b4411a','#127a4a','#8a6d1e','#a3335a','#3f5b7a'];
+const avColor=k=>{let h=0;for(const c of String(k))h=(h*31+c.charCodeAt(0))|0;return AVC[Math.abs(h)%AVC.length]};
+const greet=()=>{const h=new Date().getHours();return h<12?'Good morning':h<17?'Good afternoon':'Good evening'};
+const ICQ={add:'<path d="M12 5v14M5 12h14"/>',find:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',wa:'<path d="M4 20l1.3-3.9A8 8 0 1 1 8 19.5z"/><path d="M9 9.5c.5 2 2.5 4 4.5 4.5"/>',rep:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'};
+const icq=k=>`<span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICQ[k]}</svg></span>`;
 const ALL=()=>Object.values(S.patients).filter(p=>!p.deleted);
 const BIN=()=>Object.values(S.patients).filter(p=>p.deleted).sort((a,b)=>b.deleted-a.deleted);
 /* ---------- 5. change history ---------- */
@@ -325,7 +351,7 @@ function render(){
   if(!S.me||!S.settings.users.find(u=>u.id===S.me)){app.innerHTML=authShell(`<h2>Who's working today?</h2><p class="sub">Choose your name to open your visit list.</p>${S.settings.users.map(u=>`<button class="who-btn" data-a="login" data-id="${esc(u.id)}"><span class="av">${esc(u.name.replace(/^Dr\.?\s*/i,'').split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase())}</span><span>${esc(u.name)}${u.pin?'<br><span class="mut" style="font-weight:400;font-size:13px">PIN protected</span>':''}</span></button>`).join('')}<p class="mut" style="margin-top:14px;font-size:13px">Names can be changed later in Settings.</p>`);return}
   const sync=S.mode==='sb'?'Synced (Supabase)':S.mode==='db'?'Synced':S.mode==='local'?'This device only':'Loading…';
   const body={today:vToday,patients:vPatients,reports:vReports,settings:vSettings}[S.tab]();
-  app.innerHTML=`<div class="top"><span class="logo">DV</span><div><div style="font:700 16px Manrope">Home Physio</div><div class="sync">${sync}</div></div><button class="who" data-a="tab" data-t="settings">${esc(uname(S.me).split(' ').slice(0,2).join(' '))}</button></div><main>${body}</main>
+  app.innerHTML=`<div class="top"><span class="mark">DV</span><div><div class="ttl">DV Home Physiotherapy</div><div class="sync"><i class="${S.mode==='local'?'off':''}"></i>${sync}</div></div><button class="av" data-a="tab" data-t="settings" aria-label="Settings for ${esc(uname(S.me))}">${esc(initials(uname(S.me)))}</button></div><main>${body}</main>
   <nav class="tabs">${['today','patients','reports','settings'].map(t=>`<button class="${S.tab===t?'on':''}" data-a="tab" data-t="${t}">${svg(t)}${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</nav>`;
 }
 function ownerFilter(p,f){return f==='all'||(f==='mine'?p.owner===S.me:p.owner===f)}
@@ -334,11 +360,16 @@ function userChips(cur,act){return `<div class="chips"><button class="chip ${cur
 function vToday(){
   const d=S.date,list=ALL().filter(p=>p.status==='active'&&ownerFilter(p,S.filt)&&(!p.startDate||p.startDate<=d)).sort(ordSort);
   const done=list.filter(p=>vOn(p,d)).length,vis=list.filter(p=>vOn(p,d)?.st==='v').length;
-  return `<div class="dhead"><button class="btn sm" data-a="day" data-n="-1" aria-label="Previous day">‹</button><h1>${d===today()?'Today, ':''}${esc(fmtDay(d))}</h1><button class="btn sm" data-a="day" data-n="1" aria-label="Next day">›</button></div>
-  <div class="row"><input type="date" id="dPick" value="${d}" style="max-width:180px"><span class="mut">${vis} visited · ${done-vis} off · ${list.length-done} left</span></div>
+  const coll=ALL().filter(p=>ownerFilter(p,S.filt)).reduce((a,p)=>a+(p.pays||[]).filter(x=>x.d===d).reduce((b,x)=>b+(+x.amt||0),0),0);
+  const pct=list.length?Math.round(done/list.length*100):0,first=uname(S.me).replace(/^Dr\.?\s*/i,'').split(' ')[0];
+  return `<section class="hero"><p class="hi">${greet()}, ${esc(first)}</p><h1>${d===today()?'Today’s visits':esc(fmtDay(d))}</h1>
+    <div class="dayrow"><button class="dbtn" data-a="day" data-n="-1" aria-label="Previous day">‹</button><label class="dlabel">📅 ${esc(fmtDay(d))}<input type="date" id="dPick" value="${d}" aria-label="Pick a date"></label>${d!==today()?'<button class="dbtn" style="width:auto;padding:0 10px;font-size:13px" data-a="gotoday">Today</button>':''}<button class="dbtn" data-a="day" data-n="1" aria-label="Next day">›</button></div>
+    <div class="prog" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><b style="width:${pct}%"></b></div><div style="font-size:13px;opacity:.8">${done} of ${list.length} patients done</div>
+    <div class="hstats"><div><b>${list.length-done}</b><span>Left</span></div><div><b>${vis}</b><span>Visited</span></div><div><b>${done-vis}</b><span>OFF</span></div><div><b>${rs(coll)}</b><span>Collected</span></div></div></section>
+  <div class="qa"><button data-a="newp">${icq('add')}Add patient</button><button data-a="findp">${icq('find')}Find</button><button data-a="daysum">${icq('wa')}Day summary</button><button data-a="tab" data-t="reports">${icq('rep')}Reports</button></div>
   ${backupBanner()}${coverBanner(d)}
-  ${userChips(S.filt,'filt')}
-  ${list.length?list.map(p=>{const v=vOn(p,d);const n=v?.st==='v'?(v.s||sessNo(p,d)):sessNo(p,d)+1;return `<div class="card pt"><div data-a="open" data-id="${esc(p.id)}" style="cursor:pointer"><h3>${esc(p.name)}</h3><div class="meta">${esc([placeTxt(p),p.diagnosis].filter(Boolean).join(' · '))}${S.filt!=='mine'?' · '+esc(uname(p.owner)):''}</div><div class="meta">Session ${n}${due(p)>0?' · Due '+rs(due(p)):''}</div></div>
+  <div class="sechead"><h2>Patients</h2></div>${userChips(S.filt,'filt')}
+  ${list.length?list.map(p=>{const v=vOn(p,d);const n=v?.st==='v'?(v.s||sessNo(p,d)):sessNo(p,d)+1;return `<div class="card pt2 ${v?.st==='v'?'isv':v?.st==='o'?'iso':''}"><span class="pav" style="background:${avColor(p.id)}" data-a="open" data-id="${esc(p.id)}">${esc(initials(p.name))}</span><div data-a="open" data-id="${esc(p.id)}" style="cursor:pointer"><h3>${esc(p.name)}</h3><div class="meta">${esc([placeTxt(p),p.diagnosis].filter(Boolean).join(' · '))}${S.filt!=='mine'?' · '+esc(uname(p.owner)):''}</div><div class="tags"><span class="tag ${v?.st==='v'?'ok':''}">${v?.st==='v'?'✓ ':''}Session ${n}</span>${due(p)>0?`<span class="tag due">Due ${rs(due(p))}</span>`:''}</div></div>
     <div class="acts"><button class="tick v ${v?.st==='v'?'on':''}" data-a="mark" data-id="${esc(p.id)}" data-st="v" aria-label="Mark visited">✓</button><button class="tick o ${v?.st==='o'?'on':''}" data-a="mark" data-id="${esc(p.id)}" data-st="o" aria-label="Mark OFF">OFF</button></div>
     ${v?.st==='v'?`<div class="extra"><select data-a="vt" data-k="by" data-id="${esc(p.id)}" style="width:auto;min-height:38px;padding:4px 8px" aria-label="Done by">${byOpts(v.by||p.owner)}</select>${isL(v)?`<span>Pay ₹<input type="number" inputmode="numeric" style="width:84px" value="${esc(v.lpay??'')}" data-a="vt" data-k="lpay" data-id="${esc(p.id)}" aria-label="Locum pay"></span>`:''}</div>
     <div class="extra">Start <input type="time" value="${esc(v.in||'')}" data-a="vt" data-k="in" data-id="${esc(p.id)}" aria-label="Start time">${v.in?'':`<button class="btn sm" data-a="now" data-k="in" data-id="${esc(p.id)}">Now</button>`} Exit <input type="time" value="${esc(v.out||'')}" data-a="vt" data-k="out" data-id="${esc(p.id)}" aria-label="Exit time">${v.out?'':`<button class="btn sm" data-a="now" data-k="out" data-id="${esc(p.id)}">Now</button>`}${mins(v)?`<span class="badge">${hm(mins(v))}</span>`:''}${TPRIV()?'<span class="mut">🔒 only in app</span>':''}</div>
@@ -609,6 +640,12 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
   case 'usepin':S.lock=false;S.authMsg='';render();break;
   case 'bioon':bioEnable();break;
   case 'biooff':lsSet('dv_bio',null);toast('Fingerprint sign-in turned off on this phone');render();break;
+  case 'gotoday':S.date=today();render();break;
+  case 'findp':S.tab='patients';lsSet('dv_tab','patients');render();setTimeout(()=>$('#pq')?.focus(),50);break;
+  case 'daysum':{const d=S.date,ps=ALL().filter(p=>ownerFilter(p,S.filt)&&vOn(p,d)).sort(ordSort);const vs=ps.filter(p=>vOn(p,d).st==='v'),os=ps.filter(p=>vOn(p,d).st==='o');
+    const coll=ALL().filter(p=>ownerFilter(p,S.filt)).reduce((a,p)=>a+(p.pays||[]).filter(x=>x.d===d).reduce((b,x)=>b+(+x.amt||0),0),0);
+    const t=`🏠 *Home visits – ${fmtDay(d)}*\n\n✅ Visited (${vs.length})\n`+(vs.map((p,i)=>{const v=vOn(p,d);return `${i+1}. ${p.name} – Session ${v.s||sessNo(p,d)}${v.in||v.out?' ('+[v.in,v.out].filter(Boolean).join('–')+')':''}`}).join('\n')||'—')+(os.length?`\n\n❌ OFF (${os.length})\n`+os.map(p=>`• ${p.name}${vOn(p,d).r?' – '+vOn(p,d).r:''}`).join('\n'):'')+`\n\n💰 Collected: ${rs(coll)}`;
+    openSheet(`<div class="row"><h2>Day summary</h2><button class="btn sm" data-a="close">Close</button></div><p class="mut">For your own record. It includes start–exit times.</p><textarea id="shTx" style="min-height:260px">${esc(t)}</textarea><div class="row" style="margin-top:10px"><button class="btn" data-a="copy">Copy</button><span class="sp"></span><a class="btn pri" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(waLink('',t))}">Send on WhatsApp</a></div>`);break}
   case 'backsignin':S.newId=false;S.authMsg='';render();break;
   case 'setlogin':setLogin();break;
   case 'cityf':S.city=el.dataset.v||'';render();break;
