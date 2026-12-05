@@ -87,6 +87,34 @@ nav.tabs button.on{color:var(--pri)}
 .login{max-width:420px;margin:12vh auto;padding:0 16px;text-align:center}
 .login .logo{font-size:40px;padding:8px 18px;display:inline-block;margin-bottom:14px}
 .login .btn{width:100%;margin-top:10px;min-height:56px;font-size:17px}
+/* front page */
+.auth{min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);background:var(--bg)}
+.auth-hero{position:relative;overflow:hidden;background:#13315c;color:#fff;padding:28px max(6vw,22px) 76px;display:flex;flex-direction:column;gap:18px}
+.auth-hero svg.route{position:absolute;inset:0;width:100%;height:100%;opacity:.32;pointer-events:none}
+.auth-hero::after{content:'';position:absolute;inset:auto 0 0 0;height:70%;background:linear-gradient(to top,#13315c 35%,rgba(19,49,92,0));pointer-events:none}
+.auth-hero>*:not(svg){z-index:1}
+.brand{display:flex;align-items:center;gap:12px;position:relative}
+.brand .mark{width:46px;height:46px;border-radius:12px;background:#f26b1d;display:grid;place-items:center;font:800 19px Manrope,sans-serif;letter-spacing:-.5px;box-shadow:0 6px 18px rgba(242,107,29,.35)}
+.brand b{display:block;font:800 18px/1.15 Manrope,sans-serif}.brand span{font-size:13px;opacity:.75}
+.hero-copy{position:relative;margin-top:auto;max-width:460px}
+.hero-copy h1{font-size:clamp(28px,6.4vw,44px);line-height:1.05;text-wrap:balance;margin-bottom:10px}
+.hero-copy p{margin:0;font-size:16px;opacity:.82;max-width:40ch}
+.feats{position:relative;display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.feats span{font-size:13px;border:1px solid rgba(255,255,255,.28);border-radius:99px;padding:5px 11px;background:rgba(255,255,255,.06)}
+.auth-main{display:flex;justify-content:center;align-items:flex-start;padding:0 16px 32px}
+.auth-card{width:100%;max-width:420px;margin-top:-52px;position:relative;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:26px 22px 22px;box-shadow:0 18px 50px rgba(15,29,48,.14)}
+.auth-card h2{font-size:24px;margin:0 0 4px}.auth-card .sub{color:var(--mut);font-size:14px;margin:0 0 14px}
+.auth-card .btn{width:100%;margin-top:10px;min-height:52px;font-size:16px}
+.auth-card .btn.ghost{min-height:44px;margin-top:4px;color:var(--pri)}
+.auth-card input{min-height:52px;font-size:17px}
+.auth-card .msg{background:var(--offbg);color:var(--off);border-radius:10px;padding:10px 12px;font-size:14px;margin:6px 0 4px}
+.auth-card .msg.ok{background:var(--okbg);color:var(--ok)}
+.auth-card .alt{border-top:1px solid var(--line);margin-top:14px;padding-top:8px;text-align:center}
+.who-btn{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin-top:10px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);min-height:64px;font-weight:600;font-size:16px}
+.who-btn:hover{border-color:var(--pri)}.who-btn .av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--sky);color:var(--pri);font:800 15px Manrope,sans-serif;flex:none}
+.auth-foot{text-align:center;color:var(--mut);font-size:12px;margin-top:16px}
+@media(min-width:880px){.auth-hero svg.route{opacity:.9}.auth-hero::after{height:45%}.auth{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.auth-hero{padding:40px 56px;min-height:100vh}.hero-copy{margin-bottom:40px}.auth-main{align-items:center;padding:32px}.auth-card{margin-top:0;padding:34px 30px 26px}}
+@media(prefers-reduced-motion:no-preference){.auth-card{animation:up .35s ease-out}.route .walk{stroke-dasharray:6 9;animation:walk 18s linear infinite}@keyframes walk{to{stroke-dashoffset:-300}}}
 textarea{min-height:90px}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:20;display:none}
 .scroll{overflow-x:auto}
@@ -148,17 +176,31 @@ async function sbLoad(){S.mode='sb';
   const m={};(p.data||[]).forEach(r=>m[r.id]=r.data);S.patients=m;render();
   if(!S.chan)S.chan=S.sb.channel('dv').on('postgres_changes',{event:'*',schema:'public',table:'dv_patients'},x=>{if(x.eventType==='DELETE')delete S.patients[x.old.id];else S.patients[x.new.id]=x.new.data;render()})
     .on('postgres_changes',{event:'*',schema:'public',table:'dv_config'},x=>{if(x.new&&x.new.data){S.settings={...S.settings,...x.new.data};render()}}).subscribe()}
-function vAuth(){if(S.recover)return `<form class="login" id="newpf"><span class="logo">DV</span><h1 style="font-size:28px">Set a new PIN</h1>${S.authMsg?`<p style="color:var(--off)">${esc(S.authMsg)}</p>`:''}<label for="np1" style="text-align:left">New PIN (4–6 digits)</label><input id="np1" type="password" inputmode="numeric" autocomplete="new-password" required pattern="[0-9]{4,6}"><label for="np2" style="text-align:left">PIN again</label><input id="np2" type="password" inputmode="numeric" autocomplete="new-password" required pattern="[0-9]{4,6}"><button class="btn pri">Save PIN</button></form>`;
-  if(S.newId)return `<form class="login" id="newidf"><span class="logo">DV</span><h1 style="font-size:28px">Create your login</h1><p class="mut">Pick a number as your User ID and a 4–6 digit PIN.</p>${S.authMsg?`<p style="color:var(--off)">${esc(S.authMsg)}</p>`:''}
-  <label for="ni" style="text-align:left">User ID (numbers, e.g. 1234)</label><input id="ni" inputmode="numeric" autocomplete="username" required pattern="[0-9]{3,10}">
-  <label for="np" style="text-align:left">PIN (4–6 digits)</label><input id="np" type="password" inputmode="numeric" autocomplete="new-password" required pattern="[0-9]{4,6}">
-  <label for="np9" style="text-align:left">PIN again</label><input id="np9" type="password" inputmode="numeric" autocomplete="new-password" required pattern="[0-9]{4,6}">
-  <label for="nem" style="text-align:left">Email for forgotten PIN (recommended)</label><input id="nem" type="email" autocomplete="email" placeholder="you@gmail.com">
+function vAuth(){if(S.recover)return `<form id="newpf"><h2>Set a new PIN</h2><p class="sub">Choose a 4–6 digit PIN you will remember.</p>${S.authMsg?`<p class="msg ${/sent|created|saved/i.test(S.authMsg)?'ok':''}" role="status">${esc(S.authMsg)}</p>`:''}<label for="np1">New PIN (4–6 digits)</label><input id="np1" type="password" inputmode="numeric" autocomplete="new-password" required pattern="[0-9]{4,6}"><label for="np2">PIN again</label><input id="np2" type="password" inputmode="numeric" autocomplete="new-password" required pattern="[0-9]{4,6}"><button class="btn pri">Save PIN</button></form>`;
+  if(S.newId)return `<form id="newidf"><h2>Create your login</h2><p class="sub">Pick a number as your User ID and a 4–6 digit PIN.</p>${S.authMsg?`<p class="msg ${/sent|created|saved/i.test(S.authMsg)?'ok':''}" role="status">${esc(S.authMsg)}</p>`:''}
+  <label for="ni">User ID (numbers, e.g. 1234)</label><input id="ni" inputmode="numeric" autocomplete="username" required pattern="[0-9]{3,10}">
+  <label for="np">PIN (4–6 digits)</label><input id="np" type="password" inputmode="numeric" autocomplete="new-password" required pattern="[0-9]{4,6}">
+  <label for="np9">PIN again</label><input id="np9" type="password" inputmode="numeric" autocomplete="new-password" required pattern="[0-9]{4,6}">
+  <label for="nem">Email for forgotten PIN (recommended)</label><input id="nem" type="email" autocomplete="email" placeholder="you@gmail.com">
   <button class="btn pri">Create login</button><button type="button" class="btn ghost" data-a="backsignin">Back to sign in</button></form>`;
-  return `<form class="login" id="authf"><span class="logo">DV</span><h1 style="font-size:28px">Sign in</h1>${S.authMsg?`<p style="color:var(--off)">${esc(S.authMsg)}</p>`:''}
-  <label for="ae" style="text-align:left">User ID</label><input id="ae" inputmode="numeric" autocomplete="username" required placeholder="e.g. 1234">
-  <label for="ap" style="text-align:left">PIN</label><input id="ap" type="password" inputmode="numeric" autocomplete="current-password" required placeholder="••••">
-  <button class="btn pri">Sign in</button><button type="button" class="btn" data-a="signup">New user? Create login</button><button type="button" class="btn ghost" data-a="forgot">Forgot PIN?</button><p class="mut" style="margin-top:14px">Email login still works: type your email and password above.</p></form>`}
+  return `<form id="authf"><h2>Welcome back</h2><p class="sub">Sign in with your User ID and PIN.</p>${S.authMsg?`<p class="msg ${/sent|created|saved/i.test(S.authMsg)?'ok':''}" role="status">${esc(S.authMsg)}</p>`:''}
+  <label for="ae">User ID</label><input id="ae" inputmode="numeric" autocomplete="username" required placeholder="e.g. 1234">
+  <label for="ap">PIN</label><input id="ap" type="password" inputmode="numeric" autocomplete="current-password" required placeholder="••••">
+  <button class="btn pri">Sign in</button><button type="button" class="btn ghost" data-a="forgot">Forgot PIN?</button><div class="alt"><button type="button" class="btn" data-a="signup">New team member? Create login</button><p class="mut" style="font-size:12px;margin:8px 0 0">You can also type your email and password above.</p></div></form>`}
+function authShell(inner){return `<div class="auth"><section class="auth-hero">
+  <svg class="route" viewBox="0 0 600 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+   <defs><radialGradient id="glow" cx="78%" cy="18%" r="60%"><stop offset="0" stop-color="#2d5a99" stop-opacity=".9"/><stop offset="1" stop-color="#13315c" stop-opacity="0"/></radialGradient>
+   <g id="house"><path d="M-11 2 L0 -9 L11 2 V12 H-11 Z" fill="#fff" fill-opacity=".14" stroke="#fff" stroke-opacity=".55" stroke-width="1.5"/><rect x="-3" y="4" width="6" height="8" fill="#f26b1d"/></g></defs>
+   <rect width="600" height="420" fill="url(#glow)"/>
+   ${[60,120,180,240,300,360].map(y=>`<path d="M0 ${y} H600" stroke="#fff" stroke-opacity=".05"/>`).join('')}${[100,200,300,400,500].map(x=>`<path d="M${x} 0 V420" stroke="#fff" stroke-opacity=".05"/>`).join('')}
+   <path class="walk" d="M70 330 C150 300 140 220 230 210 S360 250 400 170 S500 90 560 70" fill="none" stroke="#f26b1d" stroke-width="3" stroke-linecap="round"/>
+   <use href="#house" x="70" y="318"/><use href="#house" x="230" y="198"/><use href="#house" x="400" y="158"/><use href="#house" x="560" y="58"/>
+   <circle cx="315" cy="226" r="5" fill="#f26b1d"/><circle cx="315" cy="226" r="12" fill="#f26b1d" fill-opacity=".18"/>
+  </svg>
+  <div class="brand"><div class="mark">DV</div><div><b>DV Home Physiotherapy</b><span>Patient &amp; visit register</span></div></div>
+  <div class="hero-copy"><h1>Every home visit, in one place.</h1><p>Sessions, start–exit times, payments, locum cover and reports for your practice.</p>
+   <div class="feats"><span>Daily visits</span><span>Payments &amp; receipts</span><span>WhatsApp summaries</span><span>Private &amp; synced</span></div></div>
+ </section><main class="auth-main"><div class="auth-card">${inner}<p class="auth-foot">Private practice register · access for DV team only</p></div></main></div>`}
 const PADPW=k=>/^\d{4,6}$/.test(k)?'dv#'+k+'#'+[...k].reverse().join('')+'!':k;
 const ID_DOMAIN='@dv-home-physio.app';
 async function emailFor(x){x=x.trim();if(x.includes('@'))return x.toLowerCase();const {data,error}=await S.sb.rpc('dv_email_for',{lid:x});if(error)return null;return data||null}
@@ -250,8 +292,8 @@ const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 /* ---------- render ---------- */
 function render(){
   const app=$('#app');
-  if(S.mode==='auth'){app.innerHTML=S.sb?vAuth():'<div class="login"><span class="logo">DV</span><p class="mut">Connecting…</p></div>';const f=$('#authf');if(f)f.onsubmit=e=>{e.preventDefault();doAuth(false)};const nif=$('#newidf');if(nif)nif.onsubmit=e=>{e.preventDefault();doNewId()};const nf=$('#newpf');if(nf)nf.onsubmit=e=>{e.preventDefault();doNewPass()};return}
-  if(!S.me||!S.settings.users.find(u=>u.id===S.me)){app.innerHTML=`<div class="login"><span class="logo">DV</span><h1 style="font-size:30px">Home Physio Register</h1><p class="mut">Who is using this phone?</p>${S.settings.users.map(u=>`<button class="btn pri" data-a="login" data-id="${esc(u.id)}">${esc(u.name)}</button>`).join('')}<p class="mut" style="margin-top:18px">Names can be changed later in Settings.</p></div>`;return}
+  if(S.mode==='auth'){app.innerHTML=authShell(S.sb?vAuth():'<h2>Connecting…</h2><p class="sub">Opening your secure register.</p>');const f=$('#authf');if(f)f.onsubmit=e=>{e.preventDefault();doAuth(false)};const nif=$('#newidf');if(nif)nif.onsubmit=e=>{e.preventDefault();doNewId()};const nf=$('#newpf');if(nf)nf.onsubmit=e=>{e.preventDefault();doNewPass()};return}
+  if(!S.me||!S.settings.users.find(u=>u.id===S.me)){app.innerHTML=authShell(`<h2>Who's working today?</h2><p class="sub">Choose your name to open your visit list.</p>${S.settings.users.map(u=>`<button class="who-btn" data-a="login" data-id="${esc(u.id)}"><span class="av">${esc(u.name.replace(/^Dr\.?\s*/i,'').split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase())}</span><span>${esc(u.name)}${u.pin?'<br><span class="mut" style="font-weight:400;font-size:13px">PIN protected</span>':''}</span></button>`).join('')}<p class="mut" style="margin-top:14px;font-size:13px">Names can be changed later in Settings.</p>`);return}
   const sync=S.mode==='sb'?'Synced (Supabase)':S.mode==='db'?'Synced':S.mode==='local'?'This device only':'Loading…';
   const body={today:vToday,patients:vPatients,reports:vReports,settings:vSettings}[S.tab]();
   app.innerHTML=`<div class="top"><span class="logo">DV</span><div><div style="font:700 16px Manrope">Home Physio</div><div class="sync">${sync}</div></div><button class="who" data-a="tab" data-t="settings">${esc(uname(S.me).split(' ').slice(0,2).join(' '))}</button></div><main>${body}</main>
