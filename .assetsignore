@@ -2,5 +2,6 @@
 README.md
 supabase.sql
 wrangler.jsonc
+worker.js
 node_modules
 .wrangler

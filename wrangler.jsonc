@@ -1,7 +1,14 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "dv-home-physio",
+  "main": "worker.js",
   "compatibility_date": "2026-11-29",
   "observability": { "enabled": true },
-  "assets": { "directory": "." }
+  "assets": { "directory": ".", "binding": "ASSETS" },
+  "vars": {
+    "SUPABASE_URL": "https://wucdtsfdxehctrsyxrrf.supabase.co",
+    "SUPABASE_KEY": "sb_publishable_fOgQgnkCK9QPSiVf7-vN3Q_kYg-wuns"
+  }
+  // R2 for large reports is added here once R2 is enabled in Cloudflare:
+  // "r2_buckets": [{ "binding": "R2", "bucket_name": "dv-reports" }]
 }

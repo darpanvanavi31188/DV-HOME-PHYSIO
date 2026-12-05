@@ -214,6 +214,7 @@ async function sbLoad(){S.mode='sb';
   if(p.error){S.mode='auth';S.authMsg=p.error.message.includes('permission')||p.error.code==='42501'?'This account does not have access to DV.':p.error.message;render();return}
   if(c.data)S.settings={...S.settings,...c.data.data};
   try{const u=(await S.sb.auth.getUser()).data.user;S.uid=u?.id;S.myEmail=u?.email||'';const {data:lg}=await S.sb.from('dv_logins').select('login_id,app_user').eq('user_id',S.uid).maybeSingle();S.myLogin=lg||null;if(lg?.app_user&&S.settings.users.find(x=>x.id===lg.app_user)){S.me=lg.app_user;lsSet('dv_me',S.me);lsSet('dv_lastname',uname(S.me))}}catch(e){}
+  fetch('/api/r2/ping').then(r=>r.ok?r.json():null).then(j=>{S.r2=!!j?.r2}).catch(()=>{});
   const m={};(p.data||[]).forEach(r=>m[r.id]=r.data);S.patients=m;render();
   if(!S.chan)S.chan=S.sb.channel('dv').on('postgres_changes',{event:'*',schema:'public',table:'dv_patients'},x=>{if(x.eventType==='DELETE')delete S.patients[x.old.id];else S.patients[x.new.id]=x.new.data;render()})
     .on('postgres_changes',{event:'*',schema:'public',table:'dv_config'},x=>{if(x.new&&x.new.data){S.settings={...S.settings,...x.new.data};render()}}).subscribe()}
@@ -623,7 +624,7 @@ const RTYPES=['X-ray','MRI','CT scan','Blood / lab report','Doctor prescription'
 const fsize=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
 function repCard(p){const fs=(p.files||[]).slice().sort((a,b)=>a.d<b.d?1:-1);
   return `<div class="card"><div class="row"><h3 class="sp">Reports (${fs.length})</h3><button class="btn sm pri" data-a="repadd" data-id="${esc(p.id)}">+ Upload report</button></div>
-  ${fs.length?fs.map(f=>`<div class="row" style="border-bottom:1px solid var(--line);padding:9px 0;gap:10px"><span class="rico">${f.type==='application/pdf'?'PDF':'IMG'}</span><div class="sp"><b>${esc(f.kind||'Report')}</b>${f.note?' · '+esc(f.note):''}<div class="mut">${esc(fmtD(f.d))} · ${esc(fsize(f.size||0))}${f.by?' · '+esc(byName(f.by)):''}</div></div><button class="btn sm" data-a="repopen" data-id="${esc(p.id)}" data-fid="${esc(f.id)}">Open</button><button class="btn sm ghost" data-a="repdel" data-id="${esc(p.id)}" data-fid="${esc(f.id)}" aria-label="Delete report">✕</button></div>`).join(''):'<p class="mut">No reports yet. Upload X-rays, MRI, blood reports or prescriptions as a photo or PDF.</p>'}</div>`}
+  ${fs.length?fs.map(f=>`<div class="row" style="border-bottom:1px solid var(--line);padding:9px 0;gap:10px"><span class="rico">${f.store==='link'?'LINK':f.type==='application/pdf'?'PDF':/^video/.test(f.type)?'VID':'IMG'}</span><div class="sp"><b>${esc(f.kind||'Report')}</b>${f.note?' · '+esc(f.note):''}<div class="mut">${esc(fmtD(f.d))} · ${f.store==='link'?'Google Drive':esc(fsize(f.size||0))}${f.by?' · '+esc(byName(f.by)):''}</div></div><button class="btn sm" data-a="repopen" data-id="${esc(p.id)}" data-fid="${esc(f.id)}">Open</button><button class="btn sm ghost" data-a="repdel" data-id="${esc(p.id)}" data-fid="${esc(f.id)}" aria-label="Delete report">✕</button></div>`).join(''):'<p class="mut">No reports yet. Upload X-rays, MRI, blood reports or prescriptions as a photo or PDF.</p>'}</div>`}
 async function shrinkImage(file){if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size<600000)return file;
   try{const bmp=await createImageBitmap(file);const k=Math.min(1,2200/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
     const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));return b&&b.size<file.size?new File([b],file.name.replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'}):file}catch(e){return file}}
@@ -631,23 +632,32 @@ function repAdd(id){if(S.mode!=='sb'){toast('Report upload works on your website
   openSheet(`<div class="row"><h2>Upload report</h2><button class="btn sm" data-a="close">Close</button></div><p class="mut">${esc(p.name)}</p>
   <label for="rk">Type of report</label><select id="rk">${RTYPES.map(t=>`<option>${t}</option>`).join('')}</select>
   <div class="grid2"><div><label for="rd">Report date</label><input id="rd" type="date" value="${today()}"></div><div><label for="rn">Note (optional)</label><input id="rn" placeholder="e.g. Right knee AP/Lat"></div></div>
-  <label for="rf">Files (photos or PDF, up to 50 MB each)</label><input id="rf" type="file" accept="image/*,application/pdf" multiple style="padding:10px">
+  <label for="rf">Files (photos or PDF, up to ${S.r2?'100':'50'} MB each)</label><input id="rf" type="file" accept="image/*,application/pdf${S.r2?',video/*':''}" multiple style="padding:10px">
   <div class="row" style="margin-top:8px"><label class="btn" style="display:inline-flex;align-items:center;margin:0;color:var(--ink)">📷 Take photo<input id="rcam" type="file" accept="image/*" capture="environment" hidden></label><span class="mut" id="rsel"></span></div>
-  <button class="btn pri" style="width:100%;margin-top:12px" id="rgo">Upload</button><p class="mut" id="rprog"></p>`);
+  <button class="btn pri" style="width:100%;margin-top:12px" id="rgo">Upload</button><p class="mut" id="rprog"></p>
+  <div class="card" style="margin-top:14px"><h3>Big file in Google Drive?</h3><p class="mut">Upload it to your Google Drive, tap Share → Copy link, and paste it here. Set the Drive file to "Anyone with the link" or share it with your wife.</p>
+  <label for="rlink">Google Drive (or any https) link</label><input id="rlink" type="url" inputmode="url" placeholder="https://drive.google.com/…"><button class="btn" style="width:100%;margin-top:10px" id="rlinkgo">Save link</button></div>`);
+  $('#rlinkgo').onclick=async()=>{const l=$('#rlink').value.trim();if(!/^https:\/\/\S+$/.test(l)){toast('Paste a link starting with https://');return}
+    const cur=S.patients[id];const f={id:uid(),store:'link',link:l,name:'Drive link',type:'link',size:0,kind:$('#rk').value,note:$('#rn').value.trim(),d:$('#rd').value||today(),by:S.me,ts:Date.now()};
+    await savePatient(logp({...cur,files:[...(cur.files||[]),f]},'Report link added: '+f.kind));toast('Link saved');openPatient(id)};
   let picked=[];const show=()=>{$('#rsel').textContent=picked.length?picked.length+' file(s) selected':''};
   $('#rf').onchange=e=>{picked=[...picked,...e.target.files];show()};$('#rcam').onchange=e=>{picked=[...picked,...e.target.files];show()};
   $('#rgo').onclick=async()=>{if(!picked.length){toast('Choose a photo or PDF first');return}const btn=$('#rgo');btn.disabled=true;const added=[];
-    for(let i=0;i<picked.length;i++){$('#rprog').textContent=`Uploading ${i+1} of ${picked.length}…`;let f=await shrinkImage(picked[i]);if(f.size>52428800){toast(f.name+' is over 50 MB — compress or split it first');continue}
-      const ext=(f.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'');const path=`${p.id}/${Date.now()}-${uid()}.${ext}`;
-      const {error}=await S.sb.storage.from('dv-reports').upload(path,f,{contentType:f.type||'application/octet-stream',upsert:false});
-      if(error){toast('Upload failed: '+error.message);continue}added.push({id:uid(),path,name:f.name,type:f.type,size:f.size,kind:$('#rk').value,note:$('#rn').value.trim(),d:$('#rd').value||today(),by:S.me,ts:Date.now()})}
+    for(let i=0;i<picked.length;i++){$('#rprog').textContent=`Uploading ${i+1} of ${picked.length}…`;let f=await shrinkImage(picked[i]);const big=f.size>47185920;
+      if(big&&!S.r2){toast(f.name+' is over 50 MB. Use the Google Drive link option below.');continue}if(f.size>104857600){toast(f.name+' is over 100 MB. Use the Google Drive link option below.');continue}
+      const ext=(f.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'');const path=`${p.id}/${Date.now()}-${uid()}.${ext}`;let store='sb';
+      if(big){const tk=(await S.sb.auth.getSession()).data.session?.access_token;const r=await fetch('/api/r2/'+path,{method:'PUT',headers:{authorization:'Bearer '+tk,'content-type':f.type||'application/octet-stream'},body:f}).catch(()=>null);if(!r||!r.ok){toast('Upload failed for '+f.name);continue}store='r2'}
+      else{const {error}=await S.sb.storage.from('dv-reports').upload(path,f,{contentType:f.type||'application/octet-stream',upsert:false});if(error){toast('Upload failed: '+error.message);continue}}
+      added.push({id:uid(),store,path,name:f.name,type:f.type,size:f.size,kind:$('#rk').value,note:$('#rn').value.trim(),d:$('#rd').value||today(),by:S.me,ts:Date.now()})}
     if(added.length){const cur=S.patients[id];await savePatient(logp({...cur,files:[...(cur.files||[]),...added]},`Report uploaded: ${added[0].kind}${added.length>1?' ('+added.length+' files)':''}`));toast(added.length+' report(s) saved');openPatient(id)}else btn.disabled=false}}
-async function repOpen(id,fid){const f=(S.patients[id].files||[]).find(x=>x.id===fid);if(!f||!S.sb)return;
-  const {data,error}=await S.sb.storage.from('dv-reports').createSignedUrl(f.path,600,{download:false});if(error){toast(error.message);return}
-  const dlu=(await S.sb.storage.from('dv-reports').createSignedUrl(f.path,600,{download:f.name||true})).data?.signedUrl||data.signedUrl;
+async function repOpen(id,fid){const f=(S.patients[id].files||[]).find(x=>x.id===fid);if(!f)return;
+  if(f.store==='link'){openSheet(`<div class="row"><h2>${esc(f.kind||'Report')}</h2><button class="btn sm" data-a="close">Close</button></div><p class="mut">${esc(S.patients[id].name)} · ${esc(fmtD(f.d))}${f.note?' · '+esc(f.note):''}</p><div class="empty"><h3>Saved in Google Drive</h3><p style="word-break:break-all">${esc(f.link)}</p></div><a class="btn pri" href="${esc(f.link)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Open link</a>`);return}
+  if(!S.sb)return;let data,dlu;
+  if(f.store==='r2'){toast('Opening…');const tk=(await S.sb.auth.getSession()).data.session?.access_token;const r=await fetch('/api/r2/'+f.path,{headers:{authorization:'Bearer '+tk}}).catch(()=>null);if(!r||!r.ok){toast('Could not open this file');return}const u=URL.createObjectURL(await r.blob());data={signedUrl:u};dlu=u}
+  else{const a=await S.sb.storage.from('dv-reports').createSignedUrl(f.path,600,{download:false});if(a.error){toast(a.error.message);return}data=a.data;dlu=(await S.sb.storage.from('dv-reports').createSignedUrl(f.path,600,{download:f.name||true})).data?.signedUrl||data.signedUrl}
   openSheet(`<div class="row"><h2>${esc(f.kind||'Report')}</h2><button class="btn sm" data-a="close">Close</button></div><p class="mut">${esc(S.patients[id].name)} · ${esc(fmtD(f.d))}${f.note?' · '+esc(f.note):''}</p>
   ${/^image\//.test(f.type)?`<img src="${esc(data.signedUrl)}" alt="${esc(f.kind)}" style="width:100%;border-radius:12px;border:1px solid var(--line);background:#000">`:`<div class="empty"><h3>PDF report</h3><p>${esc(f.name)}</p></div>`}
-  <div class="row" style="margin-top:10px"><a class="btn pri" href="${esc(data.signedUrl)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Open full size</a><a class="btn" href="${esc(dlu)}" style="display:inline-flex;align-items:center;text-decoration:none">Download</a></div><p class="mut">Links work for 10 minutes and only for DV logins.</p>`)}
+  <div class="row" style="margin-top:10px"><a class="btn pri" href="${esc(data.signedUrl)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Open full size</a><a class="btn" href="${esc(dlu)}" download="${esc(f.name||'report')}" style="display:inline-flex;align-items:center;text-decoration:none">Download</a></div><p class="mut">Links work for 10 minutes and only for DV logins.</p>`)}
 
 function nextRcpt(){let m=0;for(const p of Object.values(S.patients))for(const x of p.pays||[])m=Math.max(m,+x.no||0);return m+1}
 function rcptText(p,x,o){const before=(p.pays||[]).filter(y=>y.d<x.d||(y.d===x.d&&y.id<x.id)).reduce((a,y)=>a+(+y.amt||0),0);
@@ -754,7 +764,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
   case 'qbill':pickPatient('Bill for…',p=>billSheet(p.id));break;
   case 'repadd':repAdd(id);break;
   case 'repopen':repOpen(id,el.dataset.fid);break;
-  case 'repdel':{const f=(p.files||[]).find(x=>x.id===el.dataset.fid);if(!f)break;ask('Delete this '+(f.kind||'report')+' permanently?',async()=>{if(S.sb){const {error}=await S.sb.storage.from('dv-reports').remove([f.path]);if(error){toast(error.message);return}}const cur=S.patients[id];savePatient(logp({...cur,files:(cur.files||[]).filter(x=>x.id!==f.id)},'Report deleted: '+(f.kind||'report')));openPatient(id);toast('Report deleted')},'Delete');break}
+  case 'repdel':{const f=(p.files||[]).find(x=>x.id===el.dataset.fid);if(!f)break;ask('Delete this '+(f.kind||'report')+(f.store==='link'?' link? The file in Google Drive is not deleted.':' permanently?'),async()=>{if(f.store==='r2'){const tk=(await S.sb.auth.getSession()).data.session?.access_token;await fetch('/api/r2/'+f.path,{method:'DELETE',headers:{authorization:'Bearer '+tk}}).catch(()=>{})}else if(f.store!=='link'&&S.sb){const {error}=await S.sb.storage.from('dv-reports').remove([f.path]);if(error){toast(error.message);return}}const cur=S.patients[id];savePatient(logp({...cur,files:(cur.files||[]).filter(x=>x.id!==f.id)},'Report deleted: '+(f.kind||'report')));openPatient(id);toast('Report deleted')},'Delete');break}
   case 'qupload':pickPatient('Upload report for…',p=>repAdd(p.id));break;
   case 'tqclear':S.tq='';render();$('#tq')?.focus();break;
   case 'gotoday':S.date=today();render();break;
