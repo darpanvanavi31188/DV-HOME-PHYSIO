@@ -708,7 +708,7 @@ function visitText(p,f,t,o){
     blocks.push({k:'o',s:`🔹 ${off.a===off.b?dm(off.a):dm(off.a)+' – '+dm(off.b)}: OFF${o.reason&&r?' ('+r+')':''}`});off=null};
   for(const d of days){if(d>end)break;const v=byD[d];
     if(v&&v.st==='v'){flushOff();n++;const num=o.cont?before+n:n;const tm=o.times&&(v.in||v.out)?' ('+[v.in,v.out].filter(Boolean).join('–')+')':'';
-      const line=`${KEY(num)} ${dm(d)} – Visit ${num}${tm}${o.pst?(PS2.st[v.id]==='paid'?' ✅ Paid':' ⏳ Pending'):''}`;if(cur&&cur.k==='v')cur.l.push(line);else{cur={k:'v',l:[line]};blocks.push(cur)}}
+      const line=`${KEY(num)} ${dm(d)} – Visit ${num}${tm}${o.loc&&isL(v)?' (by '+byName(v.by)+')':''}${o.pst?(PS2.st[v.id]==='paid'?' ✅ Paid':' ⏳ Pending'):''}`;if(cur&&cur.k==='v')cur.l.push(line);else{cur={k:'v',l:[line]};blocks.push(cur)}}
     else if(v&&v.st==='o'||(!v&&o.gaps&&n>0)){cur=null;const r=v?.r||'';if(off&&addD(off.b,1)===d){off.b=d;if(r)off.r.add(r)}else{flushOff();off={a:d,b:d,r:new Set(r?[r]:[])}}}
     else{}}
   flushOff();
@@ -725,15 +725,15 @@ function shareSheet(id){const p=S.patients[id];const t0=today(),d0=parse(t0);
   openSheet(`<div class="row"><h2>WhatsApp visit summary</h2><button class="btn sm" data-a="close">Close</button></div>
   <div class="chips"><button class="chip" data-r="all">Full treatment</button><button class="chip" data-r="month">This month</button><button class="chip" data-r="last">Last month</button></div>
   <div class="grid2"><div><label for="shF">From</label><input type="date" id="shF" value="${start[0]}"></div><div><label for="shTo">To</label><input type="date" id="shTo" value="${start[1]}"></div></div>
-  ${[['shG','Count unmarked days between visits as OFF',1],['shR','Show OFF reasons',0],...(TPRIV()?[]:[['shT','Show entry–exit times',0]]),['shC','Continue visit numbers from earlier sessions',0],['shQ','Mark each day paid / pending',0],['shP','Show fee, payment & due',0]].map(([k,l,c])=>`<label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px;margin:8px 0"><input type="checkbox" id="${k}" ${c?'checked':''} style="width:22px;min-height:22px;flex:none"> ${l}</label>`).join('')}
+  ${[['shG','Count unmarked days between visits as OFF',1],['shR','Show OFF reasons',0],...(TPRIV()?[]:[['shT','Show entry–exit times',0]]),['shC','Continue visit numbers from earlier sessions',0],['shL','Show locum name on locum days',0],['shQ','Mark each day paid / pending',0],['shP','Show fee, payment & due',0]].map(([k,l,c])=>`<label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px;margin:8px 0"><input type="checkbox" id="${k}" ${c?'checked':''} style="width:22px;min-height:22px;flex:none"> ${l}</label>`).join('')}
   <textarea id="shTx" style="min-height:300px;margin-top:6px;font-size:15px"></textarea>
   <div class="row" style="margin-top:10px"><button class="btn" data-a="copy">Copy</button><span class="sp"></span><a class="btn pri" id="shA" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Send on WhatsApp</a></div>
   <p class="mut">${p.phone?'Sends to '+esc(p.phone)+'. ':'No phone saved — WhatsApp will ask whom to send to. '}You can edit the text before sending.</p>`);
   const upd=()=>{let f=$('#shF').value,t=$('#shTo').value;if(!f||!t)return;if(t<f)[f,t]=[t,f];
-    const s=visitText(p,f,t,{gaps:$('#shG').checked,reason:$('#shR').checked,times:!!$('#shT')?.checked,cont:$('#shC').checked,pay:$('#shP').checked,pst:!!$('#shQ')?.checked});
+    const s=visitText(p,f,t,{gaps:$('#shG').checked,reason:$('#shR').checked,times:!!$('#shT')?.checked,cont:$('#shC').checked,pay:$('#shP').checked,pst:!!$('#shQ')?.checked,loc:!!$('#shL')?.checked});
     $('#shTx').value=s;$('#shA').href=waLink(p.phone,s)};
   $('#sheet').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const r=pre[b.dataset.r];$('#shF').value=r[0];$('#shTo').value=r[1];upd()});
-  ['shF','shTo','shG','shR','shT','shC','shP','shQ'].forEach(k=>{const e=$('#'+k);if(e)e.onchange=upd});$('#shTx').oninput=()=>$('#shA').href=waLink(p.phone,$('#shTx').value);upd()}
+  ['shF','shTo','shG','shR','shT','shC','shP','shQ','shL'].forEach(k=>{const e=$('#'+k);if(e)e.onchange=upd});$('#shTx').oninput=()=>$('#shA').href=waLink(p.phone,$('#shTx').value);upd()}
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;const a=el.dataset.a,id=el.dataset.id,p=id&&S.patients[id];
