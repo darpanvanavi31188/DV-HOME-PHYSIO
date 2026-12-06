@@ -8,7 +8,6 @@
   "vars": {
     "SUPABASE_URL": "https://wucdtsfdxehctrsyxrrf.supabase.co",
     "SUPABASE_KEY": "sb_publishable_fOgQgnkCK9QPSiVf7-vN3Q_kYg-wuns"
-  }
-  // R2 for large reports is added here once R2 is enabled in Cloudflare:
-  // "r2_buckets": [{ "binding": "R2", "bucket_name": "dv-reports" }]
+  },
+  "r2_buckets": [{ "binding": "R2", "bucket_name": "dv-reports" }]
 }
