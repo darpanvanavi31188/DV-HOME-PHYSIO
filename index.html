@@ -830,13 +830,24 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
     <button class="btn pri" style="width:100%;margin-top:14px">Save payment</button></form>`);
     {const upd=()=>{const c=[...document.querySelectorAll('.pday:checked')];if(document.querySelector('.pday'))$('#pa').value=c.reduce((a,x)=>a+(+x.dataset.amt||0),0)||''};document.querySelectorAll('.pday').forEach(x=>x.onchange=upd);if($('#pall'))$('#pall').onclick=()=>{document.querySelectorAll('.pday').forEach(x=>x.checked=true);upd()};if($('#pnone'))$('#pnone').onclick=()=>{document.querySelectorAll('.pday').forEach(x=>x.checked=false);upd()};upd()}
     $('#payf').onsubmit=ev=>{ev.preventDefault();const amt=+$('#pa').value||0;const fr=[...document.querySelectorAll('.pday:checked')].map(x=>x.value);savePatient(logp({...p,pays:[...(p.pays||[]),{id:uid(),no:nextRcpt(),amt,d:$('#pd').value,mode:$('#pm').value,note:$('#pn').value.trim(),by:S.me,...(fr.length?{for:fr}:{})}]},'Payment added: '+rs(amt)+' ('+$('#pm').value+')'+(fr.length?' for '+fr.length+' day(s)':'')));openPatient(id);toast('Payment saved')};break;
-  case 'addv':openSheet(`<form id="avf"><div class="row"><h2>Log a visit</h2><button type="button" class="btn sm" data-a="close">Cancel</button></div><p class="mut">${esc(p.name)}</p>
-    <div class="grid2"><div><label for="ad">Date</label><input id="ad" type="date" required value="${today()}"></div><div><label for="ast">Status</label><select id="ast"><option value="v">Visited</option><option value="o">OFF</option></select></div></div>
-    <div class="grid2"><div><label for="ai">Entry time</label><input id="ai" type="time"></div><div><label for="ao">Exit time</label><input id="ao" type="time"></div></div>
-    <div class="grid2"><div><label for="as">Session no. (blank = auto)</label><input id="as" type="number" inputmode="numeric"></div><div><label for="ar">OFF reason</label><input id="ar"></div></div>
-    <button class="btn pri" style="width:100%;margin-top:14px">Save</button></form>`);
-    $('#avf').onsubmit=ev=>{ev.preventDefault();const d=$('#ad').value,st=$('#ast').value;const x=st==='v'?{in:$('#ai').value,out:$('#ao').value}:{r:$('#ar').value.trim()};if($('#as').value)x.s=+$('#as').value;
-      const n={...p,visits:(p.visits||[]).filter(v=>v.d!==d)};n.visits.push({id:uid(),d,st,by:S.me,...x});savePatient(logp(n,(st==='v'?'Visit':'OFF')+' logged for '+fmtD(d)));calM={id,m:d.slice(0,7)};openPatient(id);toast('Visit saved')};break;
+  case 'addv':{const draw=(d0)=>{openSheet(`<form id="avf"><div class="row"><h2>Log a visit</h2><button type="button" class="btn sm" data-a="close">Done</button></div><p class="mut">${esc(p.name)} · add old visits one after another</p>
+    <div class="grid2"><div><label for="ad">Date</label><input id="ad" type="date" required value="${d0||today()}"></div><div><label for="ast">Status</label><select id="ast"><option value="v">Visited</option><option value="o">OFF</option></select></div></div>
+    <div id="avV"><div class="grid2"><div><label for="ai">Entry time</label><input id="ai" type="time"></div><div><label for="ao">Exit time</label><input id="ao" type="time"></div></div>
+    <label for="aby">Done by</label><select id="aby">${byOpts(p.owner)}<option value="__new">Locum: new name…</option></select>
+    <div id="aloc" style="display:none"><div class="grid2"><div><label for="aln">Locum name</label><input id="aln" placeholder="e.g. Kirsten"></div><div><label for="alp">Locum pay (₹)</label><input id="alp" type="number" inputmode="numeric"></div></div></div>
+    <label for="as">Session no. (blank = auto)</label><input id="as" type="number" inputmode="numeric"></div>
+    <div id="avO" style="display:none"><label for="ar">OFF reason</label><input id="ar" placeholder="e.g. Patient unwell"></div>
+    <div class="grid2" style="margin-top:14px"><button type="submit" class="btn" data-next="1">Save & next day</button><button type="submit" class="btn pri">Save</button></div></form>`);
+    const sync=()=>{const v=$('#ast').value==='v';$('#avV').style.display=v?'':'none';$('#avO').style.display=v?'none':'';const b=$('#aby').value;$('#aloc').style.display=(b==='__new'||b.startsWith('L:'))?'':'none';if(b.startsWith('L:')&&!$('#alp').value)$('#alp').value=locById(b.slice(2))?.rate||'';$('#aln').parentElement.style.display=b==='__new'?'':'none'};
+    $('#ast').onchange=sync;$('#aby').onchange=sync;sync();let next=false;document.querySelectorAll('#avf [type=submit]').forEach(b=>b.onclick=()=>{next=!!b.dataset.next});
+    $('#avf').onsubmit=ev=>{ev.preventDefault();const d=$('#ad').value,st=$('#ast').value;let x;
+      if(st==='v'){x={in:$('#ai').value,out:$('#ao').value};let by=$('#aby').value;
+        if(by==='__new'){const nm=$('#aln').value.trim();if(!nm){toast('Type the locum name');return}let L=LOC().find(l=>l.name.toLowerCase()===nm.toLowerCase());if(!L){L={id:uid(),name:nm,phone:'',rate:+$('#alp').value||0};S.settings={...S.settings,locums:[...LOC(),L]};saveSettings()}by='L:'+L.id}
+        x.by=by;if(by.startsWith('L:'))x.lpay=+$('#alp').value||0;if($('#as').value)x.s=+$('#as').value}
+      else x={r:$('#ar').value.trim(),by:S.me};
+      const cur=S.patients[id];const n={...cur,visits:(cur.visits||[]).filter(v=>v.d!==d)};n.visits.push({id:uid(),d,st,...x});
+      savePatient(logp(n,(st==='v'?(x.by.startsWith('L:')?'Locum visit':'Visit'):'OFF')+' logged for '+fmtD(d)));toast((st==='v'?'Visit':'OFF')+' saved for '+fmtD(d));
+      if(next)draw(addD(d,1));else{calM={id,m:d.slice(0,7)};openPatient(id)}}};draw();break}
   case 'hand':openSheet(`<form id="hf"><div class="row"><h2>Hand over patient</h2><button type="button" class="btn sm" data-a="close">Cancel</button></div><p class="mut">${esc(p.name)} · now with ${esc(uname(p.owner))}</p>
     <label for="ht">Hand over to</label><select id="ht">${S.settings.users.filter(u=>u.id!==p.owner).map(u=>`<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}<option value="__locum">Locum (type name)</option></select>
     <label for="hl">Locum name</label><input id="hl" placeholder="Only if locum"><label for="hd">From date</label><input id="hd" type="date" value="${today()}"><label for="hn">Note</label><input id="hn" placeholder="e.g. till 15 Dec, then back to me">
