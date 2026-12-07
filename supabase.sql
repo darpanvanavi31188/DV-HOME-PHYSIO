@@ -126,3 +126,12 @@ create policy "dv members update reports" on storage.objects for update to authe
 create policy "dv members delete reports" on storage.objects for delete to authenticated using (bucket_id = 'dv-reports' and public.dv_is_member());
 
 -- Note: patient packages (pkgs) and referral source (ref, refType) are stored inside dv_patients.data; no schema change needed.
+
+-- ===== Team members (migration dv_team_roles) =====
+-- dv_members gains: role ('admin'|'member'), app_user, name, scope ('all'|'own'), money (bool), active (bool).
+-- dv_is_member() requires active; dv_is_admin(); dv_can_see(owner) = admin or scope 'all' or own patient.
+-- Only the very first account joins automatically (as admin). Everyone else needs an invite:
+--   dv_invites(code, name, app_user, role, scope, money, expires_at +7 days, used_by, used_at) — admin only.
+--   rpc dv_accept_invite(invite_code, login) — adds the signed-in user to dv_members and dv_logins, marks invite used.
+-- RLS: members read own row, admin reads/updates/removes others; patients by dv_can_see(data->>'owner'),
+-- delete admin only; dv_backups admin only; dv_logins own row or admin.
