@@ -507,7 +507,7 @@ function openPatient(id){const p=S.patients[id];if(!p)return;if(!calM||calM.id!=
   ${painChart(p)}
   <div class="row" style="gap:6px">${due(p)>0?`<a class="btn sm acc" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(waLink(p.phone,remindText(p)))}">Remind due</a>`:''}<button class="btn sm" data-a="editp" data-id="${esc(id)}">Edit</button><button class="btn sm" data-a="payp" data-id="${esc(id)}">+ Payment</button><button class="btn sm" data-a="addv" data-id="${esc(id)}">+ Past visit</button><button class="btn sm" data-a="hand" data-id="${esc(id)}">Handover</button>
   ${p.status==='active'?`<button class="btn sm" data-a="stat" data-s="paused" data-id="${esc(id)}">Pause</button><button class="btn sm" data-a="stat" data-s="discharged" data-id="${esc(id)}">Discharge</button>`:`<button class="btn sm acc" data-a="stat" data-s="active" data-id="${esc(id)}">Restart</button>`}
-  <button class="btn sm pri" data-a="share" data-id="${esc(id)}">WhatsApp summary</button><button class="btn sm acc" data-a="bill" data-id="${esc(id)}">Bill</button></div>
+  <button class="btn sm pri" data-a="share" data-id="${esc(id)}">WhatsApp summary</button><button class="btn sm acc" data-a="bill" data-id="${esc(id)}">Bill</button><button class="btn sm" data-a="pastenote" data-id="${esc(id)}">📋 Paste note</button></div>
   ${repCard(p)}<div class="card"><div class="row"><button class="btn sm" data-a="calm" data-n="-1" data-id="${esc(id)}">‹</button><h3 class="sp" style="text-align:center">${first.toLocaleDateString('en-IN',{month:'long',year:'numeric'})}</h3><button class="btn sm" data-a="calm" data-n="1" data-id="${esc(id)}">›</button></div>
   <div class="cal" style="margin-top:8px">${cal}</div><p class="mut">${mv.filter(v=>v.st==='v').length} visited · ${mv.filter(v=>v.st==='o').length} OFF this month</p>
   ${mv.length?`<table class="stack">${mv.map(v=>`<tr><td>${esc(fmtD(v.d))}</td><td>${v.st==='v'?`<span class="badge v">Session ${v.s||sessNo(p,v.d)}</span> <span class="badge ${PST[v.id]==='paid'?'v':'o'}">${PSL[PST[v.id]]||''}</span>`:`<span class="badge o">OFF</span> ${esc(v.r||'')}`}</td><td>${esc([[v.in,v.out].filter(Boolean).join('–'),mins(v)?hm(mins(v)):'',v.by&&v.by!==p.owner?'by '+byName(v.by)+(isL(v)&&v.lpay?' ('+rs(v.lpay)+')':''):'',v.pain!==''&&v.pain!=null?'pain '+v.pain+'/10':'',v.note].filter(Boolean).join(' · '))}</td><td class="n"><button class="btn sm ghost" data-a="delv" data-id="${esc(id)}" data-vid="${esc(v.id)}" aria-label="Remove entry">✕</button></td></tr>`).join('')}</table>`:''}</div>
@@ -677,6 +677,48 @@ function newLocumFor(pid,vid){openSheet(`<form id="nlf"><div class="row"><h2>Loc
   $('#nlf').onsubmit=e=>{e.preventDefault();const nm=$('#nln').value.trim();if(!nm)return;let L=LOC().find(l=>l.name.toLowerCase()===nm.toLowerCase());const pay=+$('#nlp').value||0;
     if(!L){L={id:uid(),name:nm,phone:$('#nlph').value.trim(),rate:pay};S.settings={...S.settings,locums:[...LOC(),L]};saveSettings()}
     const p=S.patients[pid];savePatient(logp({...p,visits:p.visits.map(x=>x.id===vid?{...x,by:'L:'+L.id,lpay:pay||+L.rate||0}:x)},'Visit on '+fmtD(S.date)+' done by locum'));closeSheet();toast('Saved as locum visit: '+L.name)}}
+/* ---------- Paste a whole Google Keep / WhatsApp note of old visits ---------- */
+function to24(h,m,ap){h=+h;m=+(m||0);ap=(ap||'').toLowerCase();if(ap==='pm'&&h<12)h+=12;if(ap==='am'&&h===12)h=0;return pad(h)+':'+pad(m)}
+function parseNote(txt,year){const out=[];let lastD='';const yr=+year;
+  for(let raw of String(txt).split(/\r?\n/)){const line=raw.replace(/[☐☑✓✔✅]/g,' ').replace(/\s+/g,' ').trim();if(!line)continue;
+    const pm=line.match(/(?:₹|rs\.?\s*)?(\d{3,6})\s*(?:\/-)?\s*(?:rs\.?)?\s*(paid|received|recd|rcvd)/i)||line.match(/(paid|received)\s*(?:₹|rs\.?)?\s*(\d{3,6})/i);
+    const dm_=line.match(/^(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{2,4}))?/);
+    if(pm&&!dm_){const amt=+(pm[1].match(/\d/)?pm[1]:pm[2]);out.push({k:'pay',d:lastD||today(),amt,note:line});continue}
+    if(!dm_){continue}
+    let y=dm_[3]?+dm_[3]:yr;if(y<100)y+=2000;const d=y+'-'+pad(+dm_[2])+'-'+pad(+dm_[1]);if(isNaN(parse(d)))continue;lastD=d;
+    const rest=line.slice(dm_[0].length);const sess=(rest.match(/\((\d{1,3})\)/)||[])[1];
+    const tm=[...rest.matchAll(/(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)/ig)].map(x=>to24(x[1],x[2],x[3]));
+    const nameIn=[...rest.matchAll(/\(([A-Za-z][A-Za-z .]{1,30})\)/g)].map(x=>x[1].trim()).filter(n=>!/^off$/i.test(n));
+    const isOff=/\boff\b/i.test(rest);
+    const row={d,raw:line,sess:sess?+sess:'',in:tm[0]||'',out:tm[1]||''};
+    if(nameIn.length){row.k='loc';row.loc=nameIn[0]}else if(isOff){row.k='off';row.r=(rest.replace(/\boff\b/i,'').replace(/[()]/g,' ').trim())}else row.k='v';
+    out.push(row);if(pm)out.push({k:'pay',d,amt:+(pm[1].match(/\d/)?pm[1]:pm[2]),note:line})}
+  return out}
+function pasteSheet(id){const p=S.patients[id];
+  openSheet(`<div class="row"><h2>Paste old visits</h2><button class="btn sm" data-a="close">Close</button></div><p class="mut">${esc(p.name)} · open your Google Keep note → ⋮ → <b>Copy</b> (or select all text) and paste it below.</p>
+  <textarea id="pnTx" style="min-height:180px" placeholder="16/11 (2) 7:40pm to 8:50pm&#10;22/11 OFF (Kirsten)&#10;4800 paid&#10;25/11 OFF"></textarea>
+  <div class="grid2"><div><label for="pnY">Year of these dates</label><input id="pnY" type="number" inputmode="numeric" value="${new Date().getFullYear()}"></div><div><label for="pnL">Locum pay per visit (₹)</label><input id="pnL" type="number" inputmode="numeric" placeholder="optional"></div></div>
+  <label class="chk"><input type="checkbox" id="pnOffLoc" checked> "OFF (Name)" means that person visited instead (locum)</label>
+  <button class="btn pri" style="width:100%;margin-top:10px" id="pnGo">Read note</button><div id="pnOut"></div>`);
+  $('#pnGo').onclick=()=>{let rows=parseNote($('#pnTx').value,$('#pnY').value);if(!$('#pnOffLoc').checked)rows=rows.map(r=>r.k==='loc'?{...r,k:'off',r:r.loc}:r);
+    if(!rows.length){$('#pnOut').innerHTML='<p class="mut">No dates found. Each line should start with a date like 16/11.</p>';return}pasteSheet.rows=rows;
+    const nV=rows.filter(r=>r.k==='v').length,nL=rows.filter(r=>r.k==='loc').length,nO=rows.filter(r=>r.k==='off').length,nP=rows.filter(r=>r.k==='pay');
+    $('#pnOut').innerHTML=`<div class="card"><h3>Check before saving</h3><p class="mut">${nV} visits · ${nL} locum visits · ${nO} OFF days · ${nP.length} payments (${rs(nP.reduce((a,x)=>a+x.amt,0))}). Change any row if it was read wrong.</p>
+     <div class="scroll"><table><tr><th>Date</th><th>Type</th><th>Start–exit</th><th>Note</th></tr>${rows.map((r,i)=>`<tr><td style="white-space:nowrap">${r.k==='pay'?'💰 ':''}${esc(fmtD(r.d))}</td><td><select data-pi="${i}" style="min-height:36px;padding:2px 6px;width:auto">${[['v','Visit'],['loc','Locum visit'],['off','OFF'],['pay','Payment'],['skip','Skip']].map(([k,l])=>`<option value="${k}" ${r.k===k?'selected':''}>${l}</option>`).join('')}</select>${r.k==='loc'?` <input data-pl="${i}" value="${esc(r.loc||'')}" style="width:90px;min-height:36px;padding:2px 6px">`:''}${r.k==='pay'?` ${rs(r.amt)}`:''}</td><td style="white-space:nowrap">${esc([r.in,r.out].filter(Boolean).join('–'))}</td><td class="mut" style="font-size:12px">${esc(r.raw||r.note||'')}</td></tr>`).join('')}</table></div>
+     <p class="mut">Dates already in the app for this patient will be replaced by the note.</p><button class="btn pri" style="width:100%" id="pnSave">Save ${rows.length} entries</button></div>`;
+    document.querySelectorAll('[data-pi]').forEach(s=>s.onchange=()=>{pasteSheet.rows[+s.dataset.pi].k=s.value});document.querySelectorAll('[data-pl]').forEach(s=>s.oninput=()=>{pasteSheet.rows[+s.dataset.pl].loc=s.value});
+    $('#pnSave').onclick=()=>pasteSave(id)}}
+function pasteSave(id){const rows=pasteSheet.rows.filter(r=>r.k!=='skip');const lpay=+$('#pnL').value||0;let p={...S.patients[id]};let visits=[...(p.visits||[])],pays=[...(p.pays||[])];let locs=[...LOC()],newLoc=false;
+  const locId=nm=>{nm=(nm||'Locum').trim();let L=locs.find(l=>l.name.toLowerCase()===nm.toLowerCase());if(!L){L={id:uid(),name:nm,phone:'',rate:lpay};locs.push(L);newLoc=true}return L.id};
+  let nv=0,np=0;
+  for(const r of rows){if(r.k==='pay'){if(r.amt>0){pays.push({id:uid(),no:nextRcpt()+np,amt:r.amt,d:r.d,mode:'Cash',note:'From note'});np++}continue}
+    visits=visits.filter(v=>v.d!==r.d);const v={id:uid(),d:r.d,st:r.k==='off'?'o':'v',by:S.me};
+    if(r.k==='off'){v.r=r.r||''}else{if(r.in)v.in=r.in;if(r.out)v.out=r.out;if(r.k==='loc'){v.by='L:'+locId(r.loc);v.lpay=lpay||+(locs.find(l=>'L:'+l.id===v.by)?.rate)||0}else v.by=p.owner}
+    visits.push(v);nv++}
+  if(newLoc){S.settings={...S.settings,locums:locs};saveSettings()}
+  const first=visits.map(v=>v.d).sort()[0];if(first&&(!p.startDate||first<p.startDate))p.startDate=first;
+  savePatient(logp({...p,visits,pays},`Pasted from note: ${nv} days, ${np} payments`));toast(`Saved ${nv} days and ${np} payments`);calM={id,m:(rows.find(r=>r.k!=='pay')||rows[0]).d.slice(0,7)};openPatient(id)}
+
 function nextRcpt(){let m=0;for(const p of Object.values(S.patients))for(const x of p.pays||[])m=Math.max(m,+x.no||0);return m+1}
 function rcptText(p,x,o){const before=(p.pays||[]).filter(y=>y.d<x.d||(y.d===x.d&&y.id<x.id)).reduce((a,y)=>a+(+y.amt||0),0);
   const vsUp=visitsOf(p).filter(v=>v.st==='v'&&v.d<=x.d);const billedUp=vsUp.reduce((a,v)=>a+(+v.fee||+p.fee||0),0);const bal=billedUp-before-(+x.amt||0);
@@ -784,6 +826,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
   case 'repopen':repOpen(id,el.dataset.fid);break;
   case 'repdel':{const f=(p.files||[]).find(x=>x.id===el.dataset.fid);if(!f)break;ask('Delete this '+(f.kind||'report')+(f.store==='link'?' link? The file in Google Drive is not deleted.':' permanently?'),async()=>{if(f.store==='r2'){const tk=(await S.sb.auth.getSession()).data.session?.access_token;await fetch('/api/r2/'+f.path,{method:'DELETE',headers:{authorization:'Bearer '+tk}}).catch(()=>{})}else if(f.store!=='link'&&S.sb){const {error}=await S.sb.storage.from('dv-reports').remove([f.path]);if(error){toast(error.message);return}}const cur=S.patients[id];savePatient(logp({...cur,files:(cur.files||[]).filter(x=>x.id!==f.id)},'Report deleted: '+(f.kind||'report')));openPatient(id);toast('Report deleted')},'Delete');break}
   case 'qupload':pickPatient('Upload report for…',p=>repAdd(p.id));break;
+  case 'pastenote':pasteSheet(id);break;
   case 'tqclear':S.tq='';render();$('#tq')?.focus();break;
   case 'gotoday':S.date=today();render();break;
   case 'findp':{const i=$('#tq');if(i){i.focus();i.scrollIntoView({behavior:'smooth',block:'center'})}break}
