@@ -124,3 +124,5 @@ create policy "dv members read reports" on storage.objects for select to authent
 create policy "dv members upload reports" on storage.objects for insert to authenticated with check (bucket_id = 'dv-reports' and public.dv_is_member());
 create policy "dv members update reports" on storage.objects for update to authenticated using (bucket_id = 'dv-reports' and public.dv_is_member()) with check (bucket_id = 'dv-reports' and public.dv_is_member());
 create policy "dv members delete reports" on storage.objects for delete to authenticated using (bucket_id = 'dv-reports' and public.dv_is_member());
+
+-- Note: patient packages (pkgs) and referral source (ref, refType) are stored inside dv_patients.data; no schema change needed.
